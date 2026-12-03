@@ -38,6 +38,14 @@ def load_poster_from_static(poster_name):
         return candidate.read_bytes(), (mime_type or "image/jpeg")
     return None, None
 
+def read_uploaded_poster(file_storage):
+    if not file_storage or file_storage.filename == '':
+        return None, None, None
+    data = file_storage.read()
+    if len(data) > model.Movie.MAX_POSTER_SIZE:
+        return None, None, f'Poster exceeds max size of {model.Movie.MAX_POSTER_SIZE // (1024 * 1024)} MB'
+    return data, file_storage.content_type, None
+
 
 def ensure_demo_data():
     existing_ticket = db.session.execute(db.select(model.Ticket).limit(1)).scalar_one_or_none()
@@ -55,10 +63,11 @@ def ensure_demo_data():
             db.session.add(model.Ticket(day = day, price = price))
             db.session.commit()
     
+    """
     existing_movie = db.session.execute(db.select(model.Movie).limit(1)).scalar_one_or_none()
     if existing_movie is not None:
         return
-
+    
     movie_specs = [
         (1, 'Dune Part Two', 166, 'PG-13', 'dune2.jpg', model.MovieStatus.NOW_SHOWING),
         (2, 'Oppenheimer', 180, 'R', 'oppenheimer', model.MovieStatus.NOW_SHOWING),
@@ -92,6 +101,7 @@ def ensure_demo_data():
 
         
     ]
+    
 
     movies_by_id = {}
     for m_id, title, duration, rating, poster_name, status in movie_specs:
@@ -107,7 +117,18 @@ def ensure_demo_data():
         )
         db.session.add(movie)
         movies_by_id[m_id] = movie
+    """
 
+    existing_screen = db.session.execute(db.select(model.Screen).limit(1)).scalar_one_or_none()
+    if existing_screen is None:
+        db.session.add_all([
+            model.Screen(id=1, rows=8, cols=10),
+            model.Screen(id=2, rows=6, cols=8),
+            model.Screen(id=3, rows=10, cols=12),
+        ])
+        db.session.commit()
+    
+    """
     screen1 = model.Screen(id = 1, rows = 8, cols = 10)
     screen2 = model.Screen(id = 2, rows = 6, cols = 8)
     screen3 = model.Screen(id = 3, rows = 10, cols = 12)
@@ -115,6 +136,8 @@ def ensure_demo_data():
 
     today = datetime.date.today()
     tomorrow = today + datetime.timedelta(days = 1)
+
+    
     showtimes = [
         model.Showtime(id = 1, movie = movies_by_id[1], screen = screen1, date = today, time = datetime.time(15, 0)),
         model.Showtime(id = 2, movie = movies_by_id[1], screen = screen1, date = today, time = datetime.time(19, 30)),
@@ -134,9 +157,121 @@ def ensure_demo_data():
         model.Showtime(id = 16, movie = movies_by_id[14], screen = screen2, date = tomorrow, time = datetime.time(19, 0)),
         model.Showtime(id = 17, movie = movies_by_id[15], screen = screen3, date = tomorrow, time = datetime.time(15, 30)),
     ]
+    
     db.session.add_all(showtimes)
     db.session.commit()
+    """
 
+@bp.route('/movies/add', methods = ['GET', 'POST'])
+@flask_login.login_required
+def add_movie():
+    if not flask_login.current_user.is_manager:
+        abort(403, 'Only managers can add movies')
+
+    error = None
+    if request.method == 'POST':
+        title = request.form.get('title', '').strip()
+        age_rating = request.form.get('age_rating', '').strip()
+        status_name = request.form.get('status', 'NOW_SHOWING')
+
+        try:
+            duration = int(request.form.get('duration', 0))
+        except ValueError:
+            duration = 0
+
+        data, mime, poster_error = read_uploaded_poster(request.files.get('poster'))
+
+        if not title or duration <= 0 or not age_rating:
+            error = 'Please provide a valid title, duration and age rating'
+        elif poster_error:
+            error = poster_error
+        elif status_name not in model.MovieStatus.__members__:
+            error = 'Invalid movie status'
+        else:
+            movie = model.Movie(
+                title = title,
+                duration = duration,
+                age_rating = age_rating,
+                status = model.MovieStatus[status_name],
+                poster_data = data,
+                poster_mime_type = mime
+            )
+            db.session.add(movie)
+            db.session.commit()
+            return redirect(url_for('main.index'))
+
+    return render_template(
+        'movie_form.html',
+        movie = None,
+        statuses = model.MovieStatus,
+        error = error
+    )
+
+
+@bp.route('/movie/<int:movie_id>/edit', methods = ['GET', 'POST'])
+@flask_login.login_required
+def edit_movie(movie_id):
+    if not flask_login.current_user.is_manager:
+        abort(403, 'Only managers can edit movies')
+
+    movie = db.get_or_404(model.Movie, movie_id)
+    error = None
+
+    if request.method == 'POST':
+        title = request.form.get('title', '').strip()
+        age_rating = request.form.get('age_rating', '').strip()
+        status_name = request.form.get('status', 'NOW_SHOWING')
+
+        try:
+            duration = int(request.form.get('duration', 0))
+        except ValueError:
+            duration = 0
+
+        data, mime, poster_error = read_uploaded_poster(request.files.get('poster'))
+
+        if not title or duration <= 0 or not age_rating:
+            error = 'Please provide a valid title, duration, and age rating'
+        elif poster_error:
+            error = poster_error
+        elif status_name not in model.MovieStatus.__members__:
+            error = 'Invalid movie status'
+        else:
+            movie.title = title
+            movie.duration = duration
+            movie.age_rating = age_rating
+            movie.status = model.MovieStatus[status_name]
+            if data is not None:
+                movie.poster_data = data
+                movie.poster_mime_type = mime
+            db.session.commit()
+            return redirect(url_for('main.index'))
+
+    return render_template(
+        'movie_form.html',
+        movie = movie,
+        statuses = model.MovieStatus,
+        error = error,
+    )
+
+@bp.route('/movie/<int:movie_id>/delete', methods = ['POST'])
+@flask_login.login_required
+def delete_movie(movie_id):
+    if not flask_login.current_user.is_manager:
+        abort(403, 'Only managers can delete movies')
+
+    movie = db.get_or_404(model.Movie, movie_id)
+
+    if any(showtime.bookings for showtime in movie.showtimes):
+        flash('Cannot delete this movie, set status to "ARCHIVED" first')
+        return redirect(url_for('main.index'))
+
+    for showtime in list(movie.showtimes):
+        db.session.delete(showtime)
+
+    db.session.delete(movie)
+    db.session.commit()
+    return redirect(url_for('main.index'))
+    
 
 @bp.route('/showtime/<int:showtime_id>/book', methods = ['GET', 'POST'])
 @flask_login.login_required
@@ -202,6 +337,7 @@ def index():
 
     now_showing = [m for m in all_movies if m.status == model.MovieStatus.NOW_SHOWING]
     upcoming = [m for m in all_movies if m.status == model.MovieStatus.UPCOMING]
+    archived = [m for m in all_movies if m.status == model.MovieStatus.ARCHIVED]
 
     return render_template(
         'index.html',

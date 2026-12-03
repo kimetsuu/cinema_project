@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+
+{% block content %}
+    <h1>{% if movie %}Edit movie {% else %}Add movie {% endif %}</h1>
+
+    {% if error %}
+        <p class = 'error'> {{error}}</p>
+    {% endif %}
+
+    <form method = 'post' enctype = "multipart/form-data" class = "auth-form">
+        <label>
+            Title
+            <input type = 'text' name = 'title' value = "{{ movie.title if movie else '' }}" required>
+        </label>
+        <label>
+            Duration
+            <input type = 'number' name = 'duration' min = '1' value = "{{ movie.duration if movie else ''}}" required>
+        </label>
+        <label>
+            Age Rating
+            <input type = 'text' name = 'age_rating' value = "{{ movie.age_rating if movie else ''}}" required>
+        </label>
+        <label>
+            Status
+            <select name = 'status'>
+                {% for s in statuses %}
+                    <option value = "{{ s.name }}" {% if movie and movie.status == s %}selected {% endif %}>
+                        {{ s.value }}
+                    </option>
+                {% endfor %}
+            </select>
+        </label>
+
+        {% if movie and movie.poster_data %}
+            <div>
+                <p>Currect poster:</p>
+                <img class = 'movie-poster' src = "{{ url_for('main.movie_poster', movie_id = movie.id) }}" 
+                        alt = "{{ movie.title }} poster" style = 'max-width: 160px;'>
+            </div>
+        {% endif %}
+
+        <label>
+            Poster image {% if movie %}(leave blank to keep current){% else %}(optional){% endif %}
+            <input type = 'file' name = 'poster' accept = 'image/*'>
+        </label>
+
+        <button type = 'submit' class = 'btn'>
+            {% if movie %}Save changes{% else %}Add movie{% endif %}
+        </button>
+        <a href = "{{ url_for('main.index') }}" class = 'btn'>Cancel</a>
+    </form>
+{% endblock %}

@@ -38,11 +38,26 @@
                 </select>
                 <button type="submit" class="btn">Update Status</button>
             </form>
+
+            <div style="margin-top: 0.75rem; display: flex; gap: 0.5rem;">
+                <a class="btn" href="{{ url_for('main.edit_movie', movie_id=movie.id) }}">Edit</a>
+                <form action="{{ url_for('main.delete_movie', movie_id=movie.id) }}"
+                      method="post"
+                      onsubmit="return confirm('Delete {{ movie.title }}?');">
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+            </div>
         {% endif %}
     </div>
 {% endmacro %}
 
 {% block content %}
+    {% if current_user.is_authenticated and current_user.role.name == 'MANAGER' %}
+        <div style="margin-bottom: 1.5rem;">
+            <a class="btn" href="{{ url_for('main.add_movie') }}">+ Add Movie</a>
+        </div>
+    {% endif %}
+
     <h1>Now Showing</h1>
     <div class="movie-grid">
         {% for movie in now_showing %}
