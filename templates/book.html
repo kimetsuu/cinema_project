@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+
+{% block title %}Selected seats - {{ showtime.movie.title }}{% endblock %}
+
+{% block content %}
+    <div class="seat-legend">
+            <span class="legend-item">
+                <span class="legend-box legend-available"></span> Available
+            </span>
+            <span class="legend-item">
+                <span class="legend-box legend-selected"></span> Selected
+            </span>
+            <span class="legend-item">
+                <span class="legend-box legend-booked"></span> Booked
+            </span>
+        </div>
+
+    <div class = 'bookings-container'>
+        <h1>{{ showtime.movie.title }}</h1>
+        <p>
+            {{ showtime.date.strftime('%A, %d %B') }} at {{ showtime.time.strftime('%H:%M') }}
+            Screen {{ showtime.screen.id }}
+            € {{ '%.2f'|format(unit_price)}} per seat
+        </p>
+
+        {% if error %}
+        <p class = 'error-field'>{{ error }}</p>
+        {% endif %}
+
+        <div class = 'screen-bar'>Screen</div>
+
+        <form method = 'post' action = "{{ url_for('main.book_showtime', showtime_id = showtime.id) }}">
+            <div class = 'seat-grid' style = "grid-template-columns: auto repeat({{ showtime.screen.cols }}, 1fr);">
+                {% for row in row_labels %}
+                    <span class = 'row-label'>{{ row }}</span>
+                    {% for col in range(1, showtime.screen.cols + 1) %}
+                        {% set seat_id = row ~ col %}
+                        <label class = "seat {% if seat_id in taken_seats %}seat-taken{% endif %}">
+                            <input type = 'checkbox'
+                                    name = 'seats'
+                                    value = '{{ seat_id }}'
+                                    {% if seat_id in taken_seats %}disabled{% endif %}>
+                            <span>{{ col }}</span>
+                        </label>
+                    {% endfor %}
+                {% endfor %}
+            </div>
+            <button type = 'submit' class = 'btn' style = 'margin-top: 1.5rem;'>Confirm Booking</button>
+        </form>
+    </div>
+{% endblock %} 

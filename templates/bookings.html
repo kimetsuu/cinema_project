@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+
+{% block title %}My Bookings — Cinema{% endblock %}
+
+{% block content %}
+    <h1>My Bookings</h1>
+    {% if bookings %}
+        <ul class="showtime-list">
+            {% for b in bookings %}
+                <li class="showtime-row">
+                    <span class="showtime-movie">
+                        <strong>{{ b.showtime.movie.title }}</strong>
+                        <small>
+                            {{ b.showtime.date.strftime('%A, %d %B') }} at {{ b.showtime.time.strftime('%H:%M') }}
+                            · Screen {{ b.showtime.screen.id }}
+                        </small>
+                    </span>
+                    <span>Seats: <strong>{{ b.seats }}</strong> ({{ b.number_of_seats }})</span>
+                    <span><strong>€{{ "%.2f"|format(b.total_price) }}</strong></span>
+                                    {% if b.food_orders %}
+                    <span>
+                        Food:
+                        {% for line in b.food_orders %}
+                            {{ line.quantity }} × {{ line.food.name }}{% if not loop.last %}, {% endif %}
+                        {% endfor %}
+                    </span>
+                {% endif %}
+                <a class="btn btn-danger btn-food" href="{{ url_for('main.booking_food', booking_id = b.id) }}">Add food</a>
+                <form method = 'post' action = "{{ url_for('main.cancel_booking', booking_id = b.id) }}">
+                    <button type = 'submit' class = 'btn btn-danger'>Cancel</button>
+                </form>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>You haven't booked any tickets yet. <a href="{{ url_for('main.showtimes') }}">Browse showtimes</a>.</p>
+    {% endif %}
+{% endblock %}

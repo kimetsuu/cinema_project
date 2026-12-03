@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+
+{% block title %}Register — Cinema{% endblock %}
+
+{% block content %}
+    <div class="form-card">
+        <h1>Create account</h1>
+        <form method="post" novalidate>
+            {{ form.hidden_tag() }}
+
+            <div class="form-group">
+                {{ form.name.label }}
+                {{ form.name(id="register-name", autocomplete="name") }}
+                {% for error in form.name.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                {{ form.email.label }}
+                {{ form.email(id="register-email", placeholder="you@example.com", autocomplete="email") }}
+                {% for error in form.email.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                {{ form.password.label }}
+                {{ form.password(id="register-password", autocomplete="new-password") }}
+                {% for error in form.password.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                {{ form.confirm.label }}
+                {{ form.confirm(id="register-confirm", autocomplete="new-password") }}
+                {% for error in form.confirm.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+
+            {{ form.submit(class="btn btn-block", id="register-submit") }}
+        </form>
+        <p class="form-footer">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+    </div>
+{% endblock %}

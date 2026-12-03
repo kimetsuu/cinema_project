@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+
+{% block title %}Showtimes — Cinema{% endblock %}
+
+{% block content %}
+    <h1>Showtimes</h1>
+    {% for date, items in by_date.items() %}
+        <section class="showtime-day">
+            <h2>{{ date.strftime('%A, %d %B') }}</h2>
+            <ul class="showtime-list">
+                {% for s in items %}
+                    <li class="showtime-row" id="showtime-{{ s.id }}">
+                        <span class="showtime-time">{{ s.time.strftime('%H:%M') }}</span>
+                        {% if s.movie.poster_data %}
+                            <img class="showtime-poster" src="{{ url_for('main.movie_poster', movie_id=s.movie.id) }}" alt="{{ s.movie.title }} poster">
+                        {% endif %}
+                        <span class="showtime-movie">
+                            <strong>{{ s.movie.title }}</strong>
+                            <small>{{ s.movie.duration }} min · {{ s.movie.age_rating }}</small>
+                        </span>
+                        <span class="showtime-screen">Screen {{ s.screen.id }}</span>
+                        <a class="btn" id="book-showtime-{{ s.id }}" href="{{ url_for('main.book_showtime', showtime_id=s.id) }}">Book</a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% else %}
+        <p>No showtimes scheduled yet.</p>
+    {% endfor %}
+{% endblock %}

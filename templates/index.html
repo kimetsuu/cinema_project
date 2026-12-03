@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+
+{% macro render_movie_card(movie, allow_booking=True) %}
+    <div class="movie-card">
+        {% if movie.poster_data %}
+            <img class="movie-poster" src="{{ url_for('main.movie_poster', movie_id=movie.id) }}" alt="{{ movie.title }} poster">
+        {% else %}
+            <img class="movie-poster" src="{{ url_for('static', filename='posters/default.jpg') }}" alt="Default poster">
+        {% endif %}
+        <h2>{{ movie.title }}</h2>
+        <p><strong>Duration:</strong> {{ movie.duration }} min</p>
+        <p><strong>Rating:</strong> {{ movie.age_rating }}</p>
+
+        {% if allow_booking %}
+            <a class="btn" href="{{ url_for('main.showtimes') }}">Book Tickets</a>
+        {% else %}
+            <span class="status-badge">{{ movie.status.value }}</span>
+        {% endif %}
+
+        {% if current_user.is_authenticated and current_user.role.name == 'MANAGER' %}
+            <form action="{{ url_for('main.update_movie_poster', movie_id=movie.id) }}"
+                  method="post"
+                  enctype="multipart/form-data"
+                  style="margin-top: 0.75rem;">
+                <input type="file" name="poster" accept="image/*" required>
+                <input type="submit" value="Upload poster">
+            </form>
+
+            <form action="{{ url_for('main.update_movie_status', movie_id=movie.id) }}"
+                  method="post"
+                  style="margin-top: 0.5rem;">
+                <select name="status">
+                    {% for s in statuses %}
+                        <option value="{{ s.name }}" {% if movie.status == s %}selected{% endif %}>
+                            {{ s.value }}
+                        </option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn">Update Status</button>
+            </form>
+        {% endif %}
+    </div>
+{% endmacro %}
+
+{% block content %}
+    <h1>Now Showing</h1>
+    <div class="movie-grid">
+        {% for movie in now_showing %}
+            {{ render_movie_card(movie, allow_booking=True) }}
+        {% endfor %}
+    </div>
+
+    <h1 style="margin-top: 2.5rem;">Coming Soon</h1>
+    <div class="movie-grid">
+        {% for movie in upcoming %}
+            {{ render_movie_card(movie, allow_booking=False) }}
+        {% endfor %}
+    </div>
+
+    {% if current_user.is_authenticated and current_user.role.name == 'MANAGER' and archived %}
+        <h1 style="margin-top: 2.5rem;">Not Showing (Archived)</h1>
+        <div class="movie-grid">
+            {% for movie in archived %}
+                {{ render_movie_card(movie, allow_booking=False) }}
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endblock %}
