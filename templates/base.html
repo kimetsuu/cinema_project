@@ -11,7 +11,7 @@
         <div class="logo">Cinema</div>
         <ul class="nav-links">
             <li><a href="{{ url_for('main.index') }}">Home</a></li>
-            <li><a href="{{ url_for('main.showtimes') }}">Showtimes</a></li>
+            <!--    <li><a href="{{ url_for('main.showtimes') }}">Showtimes</a></li>    -->
             {% if current_user.is_authenticated %}
                 {% if not current_user.is_manager %}
                     <li><a href = "{{url_for('main.my_bookings') }}">My bookings</a></li>

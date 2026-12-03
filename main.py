@@ -46,6 +46,51 @@ def read_uploaded_poster(file_storage):
         return None, None, f'Poster exceeds max size of {model.Movie.MAX_POSTER_SIZE // (1024 * 1024)} MB'
     return data, file_storage.content_type, None
 
+def two_week_schedule(movie = None):
+    screens = db.session.execute(db.select(model.Screen).order_by(model.Screen.id)).scalars().all()
+    if not screens:
+        return
+
+    if movie is not None:
+        movies = [movie] if movie.status == model.MovieStatus.NOW_SHOWING else []
+    else:
+        movies = db.session.execute(
+            db.select(model.Movie).where(model.Movie.status == model.MovieStatus.NOW_SHOWING)
+        ).scalars().all()
+
+    if not movies:
+        return
+
+    today = datetime.date.today()
+    window_dates = [today + datetime.timedelta(days = offset) for offset in range(14)]
+    time_slots = [
+        datetime.time(14, 0),
+        datetime.time(16, 30),
+        datetime.time(19, 0),
+        datetime.time(21, 15)
+    ]
+
+    added = False
+    for m in movies:
+        existing_dates = {
+            s.date for s in m.showtimes if today <= s.date <= window_dates[-1]
+        }
+        for day_offset, show_date in enumerate(window_dates):
+            if show_date in existing_dates:
+                continue
+            screen = screens[(m.id + day_offset) % len(screens)]
+            slot1 = time_slots[(m.id + day_offset) % 2]
+            slot2 = time_slots[2 + ((m.id + day_offset) % 2)]
+            db.session.add_all([
+                model.Showtime(movie = m, screen = screen, date = show_date, time = slot1),
+                model.Showtime(movie = m, screen = screen, date = show_date, time = slot2)
+            ])
+
+            added = True
+
+    if added:
+        db.session.commit()
+
 
 def ensure_demo_data():
     existing_ticket = db.session.execute(db.select(model.Ticket).limit(1)).scalar_one_or_none()
@@ -198,6 +243,7 @@ def add_movie():
             )
             db.session.add(movie)
             db.session.commit()
+            two_week_schedule(movie)
             return redirect(url_for('main.index'))
 
     return render_template(
@@ -344,24 +390,38 @@ def index():
         now_showing = now_showing,
         upcoming = upcoming,
         statuses = model.MovieStatus,
+        archived = archived
     )
 
 
 @bp.route("/showtimes")
 def showtimes():
     ensure_demo_data()
+    two_week_schedule()
+
+    today = datetime.date.today()
+    end_date = today + datetime.timedelta(days = 13)
+    movie_id = request.args.get('movie_id', type = int)
+    selected_movie = None
+
     query = (
         db.select(model.Showtime)
         .join(model.Showtime.movie)
-        .where(model.Movie.status == model.MovieStatus.NOW_SHOWING)
-        .order_by(model.Showtime.date, model.Showtime.time)
+        .where(model.Movie.status == model.MovieStatus.NOW_SHOWING,
+               model.Showtime.date >= today,
+               model.Showtime.date <= end_date).order_by(model.Showtime.date, model.Showtime.time)   
     )
+
+    if movie_id is not None:
+        selected_movie = db.get_or_404(model.Movie, movie_id)
+        query = query.where(model.Showtime.movie_id == movie_id)
+
     showtimes_list = db.session.execute(query).scalars().all()
 
     by_date = {}
     for s in showtimes_list:
         by_date.setdefault(s.date, []).append(s)
-    return render_template('showtimes.html', by_date = by_date)
+    return render_template('showtimes.html', by_date = by_date, selected_movie = selected_movie)
 
 
 @bp.route("/movie/<int:movie_id>/status", methods=["POST"])
@@ -377,19 +437,8 @@ def update_movie_status(movie_id):
     except KeyError:
         abort(400, "Invalid movie status")
 
-    if movie.status == model.MovieStatus.NOW_SHOWING and not movie.showtimes:
-        screen = db.session.execute(db.select(model.Screen).limit(1)).scalar_one_or_none()
-        if screen is not None:
-            db.session.add(
-                model.Showtime(
-                    movie = movie,
-                    screen = screen,
-                    date = datetime.date.today() + datetime.timedelta(days = 1),
-                    time = datetime.time(19, 0),
-                )
-            )
-
     db.session.commit()
+    two_week_schedule(movie)
     return redirect(url_for("main.index"))
 
 

@@ -13,7 +13,7 @@
 
         {% if allow_booking %}
             {% if not (current_user.is_authenticated and current_user.is_manager) %}
-                <a class="btn" href="{{ url_for('main.showtimes') }}">Book Tickets</a>
+                <a class="btn" href="{{ url_for('main.showtimes', movie_id = movie.id) }}">See availability</a>
             {% endif %}
         {% else %}
             <span class="status-badge">{{ movie.status.value }}</span>

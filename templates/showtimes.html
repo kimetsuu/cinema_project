@@ -3,7 +3,12 @@
 {% block title %}Showtimes — Cinema{% endblock %}
 
 {% block content %}
-    <h1>Showtimes</h1>
+    {% if selected_movie %}
+        <h1>Showtimes for {{ selected_movie.title }}</h1>
+        <p><a href="{{ url_for('main.showtimes') }}">&larr; View all showtimes</a></p>
+    {% else %}
+        <h1>Showtimes (Next 2 Weeks)</h1>
+    {% endif %}
     {% for date, items in by_date.items() %}
         <section class="showtime-day">
             <h2>{{ date.strftime('%A, %d %B') }}</h2>
