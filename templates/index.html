@@ -12,7 +12,9 @@
         <p><strong>Rating:</strong> {{ movie.age_rating }}</p>
 
         {% if allow_booking %}
-            <a class="btn" href="{{ url_for('main.showtimes') }}">Book Tickets</a>
+            {% if not (current_user.is_authenticated and current_user.is_manager) %}
+                <a class="btn" href="{{ url_for('main.showtimes') }}">Book Tickets</a>
+            {% endif %}
         {% else %}
             <span class="status-badge">{{ movie.status.value }}</span>
         {% endif %}

@@ -19,7 +19,9 @@
                             <small>{{ s.movie.duration }} min · {{ s.movie.age_rating }}</small>
                         </span>
                         <span class="showtime-screen">Screen {{ s.screen.id }}</span>
-                        <a class="btn" id="book-showtime-{{ s.id }}" href="{{ url_for('main.book_showtime', showtime_id=s.id) }}">Book</a>
+                        {% if not (current_user.is_authenticated and current_user.is_manager) %}
+                            <a class="btn" id="book-showtime-{{ s.id }}" href="{{ url_for('main.book_showtime', showtime_id=s.id) }}">Book</a>
+                        {% endif %}
                     </li>
                 {% endfor %}
             </ul>

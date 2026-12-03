@@ -13,7 +13,9 @@
             <li><a href="{{ url_for('main.index') }}">Home</a></li>
             <li><a href="{{ url_for('main.showtimes') }}">Showtimes</a></li>
             {% if current_user.is_authenticated %}
-                <li><a href = "{{url_for('main.my_bookings') }}">My bookings</a></li>
+                {% if not current_user.is_manager %}
+                    <li><a href = "{{url_for('main.my_bookings') }}">My bookings</a></li>
+                {% endif %}
                 <li><span class="nav-user">{{ current_user.name }}
                     {% if current_user.role.name == 'MANAGER' %}(Manager){% endif %}</span></li>
                 <li><a href="{{ url_for('auth.logout') }}">Logout</a></li>
