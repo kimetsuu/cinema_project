@@ -75,7 +75,7 @@
     </div>
 
     {% if current_user.is_authenticated and current_user.role.name == 'MANAGER' and archived %}
-        <h1 style="margin-top: 2.5rem;">Not Showing (Archived)</h1>
+        <h1 style="margin-top: 2.5rem;">Archived (Manager's only)</h1>
         <div class="movie-grid">
             {% for movie in archived %}
                 {{ render_movie_card(movie, allow_booking=False) }}
