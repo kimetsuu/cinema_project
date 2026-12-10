@@ -578,3 +578,11 @@ body {
     color: #8a93a0;
     margin: 18px 0 8px;
 }
+
+.movie-detail { display: flex; gap: 2rem; align-items: flex-start; flex-wrap: wrap; }
+.movie-detail .movie-poster { width: 280px; }
+.movie-info { flex: 1; min-width: 260px; }
+.movie-synopsis { white-space: pre-line; line-height: 1.6; }  /* keeps the manager's line breaks */
+.movie-card h2 a { color: inherit; text-decoration: none; }
+.movie-card h2 a:hover { text-decoration: underline; }
+.auth-form textarea { width: 100%; box-sizing: border-box; font-family: inherit; }

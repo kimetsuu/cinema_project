@@ -46,6 +46,12 @@ def read_uploaded_poster(file_storage):
         return None, None, f'Poster exceeds max size of {model.Movie.MAX_POSTER_SIZE // (1024 * 1024)} MB'
     return data, file_storage.content_type, None
 
+def read_synopsis(form):
+    synopsis = form.get('synopsis', '').strip()
+    if len(synopsis) > model.Movie.MAX_SYNOPSIS_LENGTH:
+        return None, f'Synopsis exceeds max length of {model.Movie.MAX_SYNOPSIS_LENGTH} characters'
+    return (synopsis or None), None
+
 '''
 def two_week_schedule(movie = None):
     screens = db.session.execute(db.select(model.Screen).order_by(model.Screen.id)).scalars().all()
@@ -301,11 +307,15 @@ def add_movie():
             duration = 0
 
         data, mime, poster_error = read_uploaded_poster(request.files.get('poster'))
+        synopsis, synopsis_error = read_synopsis(request.form)          # NEW
+
 
         if not title or duration <= 0 or not age_rating:
             error = 'Please provide a valid title, duration and age rating'
         elif poster_error:
             error = poster_error
+        elif synopsis_error:                                            # NEW
+            error = synopsis_error                                      # NEW
         elif status_name not in model.MovieStatus.__members__:
             error = 'Invalid movie status'
         else:
@@ -315,7 +325,8 @@ def add_movie():
                 age_rating = age_rating,
                 status = model.MovieStatus[status_name],
                 poster_data = data,
-                poster_mime_type = mime
+                poster_mime_type = mime,
+                synopsis = synopsis, # NEW
             )
             db.session.add(movie)
             db.session.commit()
@@ -350,11 +361,15 @@ def edit_movie(movie_id):
             duration = 0
 
         data, mime, poster_error = read_uploaded_poster(request.files.get('poster'))
+        synopsis, synopsis_error = read_synopsis(request.form)          # NEW
+
 
         if not title or duration <= 0 or not age_rating:
             error = 'Please provide a valid title, duration, and age rating'
         elif poster_error:
             error = poster_error
+        elif synopsis_error:                                            # NEW
+            error = synopsis_error                                      # NEW
         elif status_name not in model.MovieStatus.__members__:
             error = 'Invalid movie status'
         else:
@@ -362,6 +377,7 @@ def edit_movie(movie_id):
             movie.duration = duration
             movie.age_rating = age_rating
             movie.status = model.MovieStatus[status_name]
+            movie.synopsis = synopsis  # NEW
             if data is not None:
                 movie.poster_data = data
                 movie.poster_mime_type = mime
@@ -393,6 +409,17 @@ def delete_movie(movie_id):
     db.session.delete(movie)
     db.session.commit()
     return redirect(url_for('main.index'))
+
+@bp.route('/movie/<int:movie_id>/synopsis/delete', methods = ['POST'])
+@flask_login.login_required
+def delete_movie_synopsis(movie_id):
+    if not flask_login.current_user.is_manager:
+        abort(403, 'Only managers can delete synopses')
+
+    movie = db.get_or_404(model.Movie, movie_id)
+    movie.synopsis = None
+    db.session.commit()
+    return redirect(url_for('main.movie_detail', movie_id = movie.id))
     
 
 @bp.route('/showtime/<int:showtime_id>/book', methods = ['GET', 'POST'])
@@ -469,6 +496,13 @@ def index():
         archived = archived
     )
 
+@bp.route('/movie/<int:movie_id>')
+def movie_detail(movie_id):
+    movie = db.get_or_404(model.Movie, movie_id)
+    is_manager = flask_login.current_user.is_authenticated and flask_login.current_user.is_manager
+    if movie.status == model.MovieStatus.ARCHIVED and not is_manager:
+        abort(404)
+    return render_template('movie_detail.html', movie = movie)
 
 @bp.route("/showtimes")
 def showtimes():

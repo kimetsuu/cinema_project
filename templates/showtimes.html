@@ -26,7 +26,7 @@
                             <img class="showtime-poster" src="{{ url_for('main.movie_poster', movie_id=s.movie.id) }}" alt="{{ s.movie.title }} poster">
                         {% endif %}
                         <span class="showtime-movie">
-                            <strong>{{ s.movie.title }}</strong>
+                            <strong><a href="{{ url_for('main.movie_detail', movie_id=s.movie.id) }}">{{ s.movie.title }}</a></strong>
                             <small>{{ s.movie.duration }} min · {{ s.movie.age_rating }}</small>
                         </span>
                         <span class="showtime-screen">Screen {{ s.screen.id }}</span>

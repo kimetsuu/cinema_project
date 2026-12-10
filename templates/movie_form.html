@@ -21,6 +21,10 @@
             <input type = 'text' name = 'age_rating' value = "{{ movie.age_rating if movie else ''}}" required>
         </label>
         <label>
+            Synopsis (optional{% if movie %}; clear it to remove the current one{% endif %})
+            <textarea name = 'synopsis' rows = '6' maxlength = '2000'>{{ movie.synopsis if movie and movie.synopsis else '' }}</textarea>
+        </label>
+        <label>
             Status
             <select name = 'status'>
                 {% for s in statuses %}

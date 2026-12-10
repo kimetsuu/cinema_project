@@ -1,7 +1,7 @@
 import datetime
 import enum
 from typing import List, Optional
-from sqlalchemy import Integer, Float, Date, String, Enum, ForeignKey, Time, LargeBinary
+from sqlalchemy import Integer, Float, Date, String, Enum, ForeignKey, Time, LargeBinary, Text
 from sqlalchemy.orm import relationship, mapped_column, Mapped
 from sqlalchemy.dialects.mysql import MEDIUMBLOB
 from flask_login import UserMixin
@@ -38,6 +38,7 @@ class Movie(Model):
     __tablename__ = 'movies'
 
     MAX_POSTER_SIZE = 5 * 1024 * 1024 # 5MB
+    MAX_SYNOPSIS_LENGTH = 2000
 
     id: Mapped[int] = mapped_column(primary_key = True)
     title: Mapped[str] = mapped_column(String(128))
@@ -47,6 +48,7 @@ class Movie(Model):
     poster_data: Mapped[Optional[bytes]] = mapped_column(BinaryColumn, nullable = True)
     poster_mime_type: Mapped[Optional[str]] = mapped_column(String(64), nullable = True)
     status: Mapped[MovieStatus] = mapped_column(Enum(MovieStatus), default = MovieStatus.NOW_SHOWING)
+    synopsis: Mapped[Optional[str]] = mapped_column(Text, nullable = True)
 
 
 class Screen(Model):
