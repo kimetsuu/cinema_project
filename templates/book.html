@@ -1,51 +1,63 @@
 {% extends 'base.html' %}
 
-{% block title %}Selected seats - {{ showtime.movie.title }}{% endblock %}
+{% block title %}Book - Cinema{% endblock %}
 
 {% block content %}
-    <div class="seat-legend">
-            <span class="legend-item">
-                <span class="legend-box legend-available"></span> Available
-            </span>
-            <span class="legend-item">
-                <span class="legend-box legend-selected"></span> Selected
-            </span>
-            <span class="legend-item">
-                <span class="legend-box legend-booked"></span> Booked
-            </span>
-        </div>
+<div class="seat-card">
+  <h1 class="seat-title">{{ showtime.movie.title }}</h1>
+  <div class="seat-chips">
+    <span class="seat-chip">{{ showtime.date.strftime('%A, %d %B') }}</span>
+    <span class="seat-chip">{{ showtime.time.strftime('%H:%M') }}</span>
+    <span class="seat-chip">Screen {{ showtime.screen.id }}</span>
+    <span class="seat-chip">€ {{ '%.2f'|format(unit_price) }} per seat</span>
+  </div>
+</div>
 
-    <div class = 'bookings-container'>
-        <h1>{{ showtime.movie.title }}</h1>
-        <p>
-            {{ showtime.date.strftime('%A, %d %B') }} at {{ showtime.time.strftime('%H:%M') }}
-            Screen {{ showtime.screen.id }}
-            € {{ '%.2f'|format(unit_price)}} per seat
-        </p>
+{% if error %}<p style="color:#c0392b">{{ error }}</p>{% endif %}
 
-        {% if error %}
-        <p class = 'error-field'>{{ error }}</p>
-        {% endif %}
+<form method="POST">
+  <div class="seat-card">
+    <div class="screen-bar"></div>
+    <div class="screen-label">SCREEN</div>
 
-        <div class = 'screen-bar'>Screen</div>
-
-        <form method = 'post' action = "{{ url_for('main.book_showtime', showtime_id = showtime.id) }}">
-            <div class = 'seat-grid' style = "grid-template-columns: auto repeat({{ showtime.screen.cols }}, 1fr);">
-                {% for row in row_labels %}
-                    <span class = 'row-label'>{{ row }}</span>
-                    {% for col in range(1, showtime.screen.cols + 1) %}
-                        {% set seat_id = row ~ col %}
-                        <label class = "seat {% if seat_id in taken_seats %}seat-taken{% endif %}">
-                            <input type = 'checkbox'
-                                    name = 'seats'
-                                    value = '{{ seat_id }}'
-                                    {% if seat_id in taken_seats %}disabled{% endif %}>
-                            <span>{{ col }}</span>
-                        </label>
-                    {% endfor %}
-                {% endfor %}
-            </div>
-            <button type = 'submit' class = 'btn' style = 'margin-top: 1.5rem;'>Confirm Booking</button>
-        </form>
+    {% for r in range(showtime.screen.rows) %}
+    <div class="seat-row">
+      <span class="row-label">{{ row_labels[r] }}</span>
+      {% for c in range(1, showtime.screen.cols + 1) %}
+        {% set seat = row_labels[r] ~ c %}
+        <label class="seat {{ 'booked' if seat in taken_seats }}">
+          <input type="checkbox" name="seats" value="{{ seat }}" {{ 'disabled' if seat in taken_seats }}>
+          <span>{{ c }}</span>
+        </label>
+        {% if c == showtime.screen.cols // 2 %}<span class="aisle"></span>{% endif %}
+      {% endfor %}
     </div>
-{% endblock %} 
+    {% endfor %}
+
+    <div class="seat-legend">
+      <span><i style="background:#e2e6ed"></i>Available</span>
+      <span><i style="background:#22c55e"></i>Selected</span>
+      <span><i style="background:#ef4444"></i>Booked</span>
+    </div>
+  </div>
+
+  <div class="seat-summary">
+    <div>
+      <div id="seat-list" class="seat-list">No seats selected</div>
+      <div class="seat-total">Total € <span id="total">0.00</span></div>
+    </div>
+    <button type="submit" class="btn">Confirm booking</button>
+  </div>
+</form>
+
+<script>
+  const price = {{ unit_price|tojson }};
+  const boxes = document.querySelectorAll('.seat input');
+  boxes.forEach(b => b.addEventListener('change', () => {
+    const sel = [...boxes].filter(x => x.checked).map(x => x.value);
+    document.getElementById('seat-list').textContent =
+      sel.length ? 'Seats: ' + sel.join(', ') : 'No seats selected';
+    document.getElementById('total').textContent = (sel.length * price).toFixed(2);
+  }));
+</script>
+{% endblock %}

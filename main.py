@@ -108,7 +108,7 @@ def ensure_demo_data():
             db.session.add(model.Ticket(day = day, price = price))
             db.session.commit()
     
-    """
+    '''
     existing_movie = db.session.execute(db.select(model.Movie).limit(1)).scalar_one_or_none()
     if existing_movie is not None:
         return
@@ -162,7 +162,9 @@ def ensure_demo_data():
         )
         db.session.add(movie)
         movies_by_id[m_id] = movie
-    """
+        db.session.commit()
+
+    '''
 
     existing_screen = db.session.execute(db.select(model.Screen).limit(1)).scalar_one_or_none()
     if existing_screen is None:
@@ -173,7 +175,7 @@ def ensure_demo_data():
         ])
         db.session.commit()
     
-    """
+    '''
     screen1 = model.Screen(id = 1, rows = 8, cols = 10)
     screen2 = model.Screen(id = 2, rows = 6, cols = 8)
     screen3 = model.Screen(id = 3, rows = 10, cols = 12)
@@ -205,7 +207,8 @@ def ensure_demo_data():
     
     db.session.add_all(showtimes)
     db.session.commit()
-    """
+    '''
+    
 
 @bp.route('/movies/add', methods = ['GET', 'POST'])
 @flask_login.login_required
@@ -538,3 +541,97 @@ def booking_food(booking_id):
             return redirect(url_for('main.my_bookings'))
 
     return render_template('booking_food.html', booking = booking, foods = foods, error = error)
+
+@bp.route('/food', methods = ['GET', 'POST'])
+@flask_login.login_required
+def manage_food():
+    if flask_login.current_user.role != model.UserRole.MANAGER:
+        abort(403, 'Only managers can manage food')
+
+    error = None
+    if request.method == 'POST':
+        name = request.form.get('name', '').strip()
+        try:
+            price = round(float(request.form.get('price', 0)), 2)
+        except ValueError:
+            price = 0
+
+        data, mime, image_error = read_uploaded_poster(request.files.get('image'))
+
+        if not name or price <= 0:
+            error = 'Please provide a valid name and price'
+        elif image_error:
+            error = image_error
+        else:
+            food = model.FoodDrink(name = name, price = price, image_data = data, image_mime_type = mime)
+            db.session.add(food)
+            for showtime in db.session.execute(db.select(model.Showtime)).scalars().all():
+                showtime.food_drinks.append(food)
+            db.session.commit()
+            return redirect(url_for('main.manage_food'))
+
+    foods = db.session.execute(db.select(model.FoodDrink).order_by(model.FoodDrink.id)).scalars().all()
+    return render_template('food_manage.html', foods = foods, error = error)
+
+
+@bp.route('/food/<int:food_id>/edit', methods = ['POST'])
+@flask_login.login_required
+def edit_food(food_id):
+    if flask_login.current_user.role != model.UserRole.MANAGER:
+        abort(403, 'Only managers can edit food')
+
+    food = db.get_or_404(model.FoodDrink, food_id)
+    name = request.form.get('name', '').strip()
+    try:
+        price = round(float(request.form.get('price', 0)), 2)
+    except ValueError:
+        price = 0
+
+    data, mime, image_error = read_uploaded_poster(request.files.get('image'))
+
+    if not name or price <= 0:
+        flash('Please provide a valid name and price')
+    elif image_error:
+        flash(image_error)
+    else:
+        food.name = name
+        food.price = price
+        if data is not None:
+            food.image_data = data
+            food.image_mime_type = mime
+        db.session.commit()
+    return redirect(url_for('main.manage_food'))
+
+
+@bp.route('/food/<int:food_id>/delete', methods = ['POST'])
+@flask_login.login_required
+def delete_food(food_id):
+    if flask_login.current_user.role != model.UserRole.MANAGER:
+        abort(403, 'Only managers can delete food')
+
+    food = db.get_or_404(model.FoodDrink, food_id)
+
+    already_ordered = db.session.execute(
+        db.select(model.BookingFood).where(model.BookingFood.food == food).limit(1)
+    ).scalar_one_or_none()
+    if already_ordered is not None:
+        flash('Cannot delete a product that has already been ordered')
+        return redirect(url_for('main.manage_food'))
+
+    food.showtimes.clear()
+    db.session.delete(food)
+    db.session.commit()
+    return redirect(url_for('main.manage_food'))
+
+
+@bp.route('/food/<int:food_id>/image')
+def food_image(food_id):
+    food = db.get_or_404(model.FoodDrink, food_id)
+    if not food.image_data:
+        abort(404, f'Food {food_id} does not have an image')
+    return (
+        food.image_data,
+        200,
+        {'Content-Type': food.image_mime_type},
+    )
+

@@ -50,7 +50,7 @@ class Movie(Model):
 
 
 class Screen(Model):
-    __tablename__ = 'screens'
+    __tablename__ = 'screens'   
 
     id: Mapped[int] = mapped_column(primary_key = True)
     rows: Mapped[int] = mapped_column(Integer)
@@ -68,6 +68,8 @@ class FoodDrink(Model):
     id: Mapped[int] = mapped_column(primary_key = True)
     name: Mapped[str] = mapped_column(String(64))
     price: Mapped[float] = mapped_column(Float)
+    image_data: Mapped[Optional[bytes]] = mapped_column(BinaryColumn, nullable = True)
+    image_mime_type: Mapped[Optional[str]] = mapped_column(String(64), nullable = True)
 
     showtimes: Mapped[List['Showtime']] = relationship(secondary = 'showtime_food', back_populates = 'food_drinks')
 

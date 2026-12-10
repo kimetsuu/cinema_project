@@ -3,32 +3,83 @@
 {% block title %}Add food - Cinema{% endblock %}
 
 {% block content %}
-<h1>Add food & drinks</h1>
-<p>{{ booking.showtime.movie.title }} - {{ booking.showtime.date.strftime('%A, %d %B') }} at {{ booking.showtime.time.strftime('%H:%M') }}</p>
+{% macro card(food) %}
+<div class="food-item">
+  <div class="food-img">
+    {% if food.image_data %}
+    <img src="{{ url_for('main.food_image', food_id = food.id) }}" alt="{{ food.name }}">
+    {% endif %}
+  </div>
+  <div class="food-body">
+    <div class="food-name">{{ food.name }}</div>
+    <div class="food-price">€{{ '%.2f'|format(food.price) }}</div>
+    <div class="stepper">
+      <button type="button" class="minus">−</button>
+      <input class="qty" type="number" name="qty_{{ food.id }}" min="0" max="20" value="0" data-price="{{ food.price }}">
+      <button type="button" class="plus">+</button>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{% set ns = namespace(drinks = [], foods = [], combos = []) %}
+{% for food in foods %}
+  {% set n = food.name|lower %}
+  {% if 'combo' in n %}
+    {% set _ = ns.combos.append(food) %}
+  {% elif 'cola' in n or 'soda' in n or 'sprite' in n or 'water' in n or 'juice' in n or 'beer' in n %}
+    {% set _ = ns.drinks.append(food) %}
+  {% else %}
+    {% set _ = ns.foods.append(food) %}
+  {% endif %}
+{% endfor %}
+
+<h1>Add food and drinks</h1>
+<p class="food-sub">{{ booking.showtime.movie.title }} - {{ booking.showtime.date.strftime('%A, %d %B') }} at {{ booking.showtime.time.strftime('%H:%M') }}</p>
 
 {% if error %}<p style="color:#c0392b">{{ error }}</p>{% endif %}
 
 <form method="POST">
-  {% for food in foods %}
-    <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; max-width:500px;">
-      <span>{{ food.name }} - €{{ '%.2f'|format(food.price) }}</span>
-      <input class="qty" type="number" name="qty_{{ food.id }}" min="0" max="20" value="0"
-             data-price="{{ food.price }}" style="width:60px;">
+  {% for title, items in [('Drinks', ns.drinks), ('Foods', ns.foods), ('Combo menu', ns.combos)] %}
+    {% if items %}
+    <div class="food-cat">{{ title }}</div>
+    <div class="food-grid">
+      {% for food in items %}{{ card(food) }}{% endfor %}
     </div>
+    {% endif %}
   {% endfor %}
 
-  <h3>Total: €<span id="total">0.00</span></h3>
-  <button type="submit" class="btn">Confirm</button>
+  <div class="food-total-bar">
+    <span class="food-total">Total €<span id="total">0.00</span></span>
+    <button type="submit" class="btn">Confirm</button>
+  </div>
 </form>
 
 <script>
   const inputs = document.querySelectorAll('.qty');
   const totalEl = document.getElementById('total');
+
   function update() {
     let t = 0;
-    inputs.forEach(i => { t += (parseInt(i.value) || 0) * parseFloat(i.dataset.price); });
+    inputs.forEach(i => {
+      const q = parseInt(i.value) || 0;
+      t += q * parseFloat(i.dataset.price);
+      i.closest('.food-item').classList.toggle('active', q > 0);
+    });
     totalEl.textContent = t.toFixed(2);
   }
-  inputs.forEach(i => i.addEventListener('input', update));
+
+  document.querySelectorAll('.food-item').forEach(card => {
+    const inp = card.querySelector('.qty');
+    card.querySelector('.plus').addEventListener('click', () => {
+      inp.value = Math.min(20, (parseInt(inp.value) || 0) + 1);
+      update();
+    });
+    card.querySelector('.minus').addEventListener('click', () => {
+      inp.value = Math.max(0, (parseInt(inp.value) || 0) - 1);
+      update();
+    });
+    inp.addEventListener('input', update);
+  });
 </script>
 {% endblock %}
