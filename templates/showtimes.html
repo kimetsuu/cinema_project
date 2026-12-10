@@ -3,6 +3,12 @@
 {% block title %}Showtimes — Cinema{% endblock %}
 
 {% block content %}
+    {% if current_user.is_authenticated and current_user.is_manager %}
+        <div style="margin-bottom: 1.5rem;">
+            <a class="btn" href="{{ url_for('main.add_showtime') }}">+ Add Showtime</a>
+        </div>
+    {% endif %}
+
     {% if selected_movie %}
         <h1>Showtimes for {{ selected_movie.title }}</h1>
         <p><a href="{{ url_for('main.showtimes') }}">&larr; View all showtimes</a></p>
@@ -24,7 +30,14 @@
                             <small>{{ s.movie.duration }} min · {{ s.movie.age_rating }}</small>
                         </span>
                         <span class="showtime-screen">Screen {{ s.screen.id }}</span>
-                        {% if not (current_user.is_authenticated and current_user.is_manager) %}
+
+                        {% if (current_user.is_authenticated and current_user.is_manager) %}
+                            <form action="{{ url_for('main.delete_showtime', showtime_id=s.id) }}"
+                                  method="post"
+                                  onsubmit="return confirm('Delete this showtime?');">
+                                <button type="submit" class="btn btn-danger">Delete</button>
+                            </form>
+                        {% else %}
                             <a class="btn" id="book-showtime-{{ s.id }}" href="{{ url_for('main.book_showtime', showtime_id=s.id) }}">Book</a>
                         {% endif %}
                     </li>

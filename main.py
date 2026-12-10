@@ -46,6 +46,7 @@ def read_uploaded_poster(file_storage):
         return None, None, f'Poster exceeds max size of {model.Movie.MAX_POSTER_SIZE // (1024 * 1024)} MB'
     return data, file_storage.content_type, None
 
+'''
 def two_week_schedule(movie = None):
     screens = db.session.execute(db.select(model.Screen).order_by(model.Screen.id)).scalars().all()
     if not screens:
@@ -90,7 +91,7 @@ def two_week_schedule(movie = None):
 
     if added:
         db.session.commit()
-
+'''
 
 def ensure_demo_data():
     existing_ticket = db.session.execute(db.select(model.Ticket).limit(1)).scalar_one_or_none()
@@ -208,7 +209,79 @@ def ensure_demo_data():
     db.session.add_all(showtimes)
     db.session.commit()
     '''
-    
+
+@bp.route('/showtimes/add', methods = ['GET', 'POST'])
+@flask_login.login_required
+def add_showtime():
+    if not flask_login.current_user.is_manager:
+        abort(403, 'Only managers can add showtimes')
+
+    ensure_demo_data()
+    movies = db.session.execute(
+        db.select(model.Movie)
+        .where(model.Movie.status == model.MovieStatus.NOW_SHOWING)
+        .order_by(model.Movie.title)
+    ).scalars().all()
+    screens = db.session.execute(
+        db.select(model.Screen).order_by(model.Screen.id)
+    ).scalars().all()
+
+    today = datetime.date.today()
+    error = None
+
+    if request.method == 'POST':
+        movie_id = request.form.get('movie_id', type = int)
+        screen_id = request.form.get('screen_id', type = int)
+        date_str = request.form.get('date', '').strip()
+        time_str = request.form.get('time', '').strip()
+
+        movie = db.session.get(model.Movie, movie_id) if movie_id else None
+        screen = db.session.get(model.Screen, screen_id) if screen_id else None
+
+        try:
+            show_date = datetime.date.fromisoformat(date_str)
+            show_time = datetime.time.fromisoformat(time_str)
+        except ValueError:
+            show_date, show_time = None, None
+
+        if not movie or not screen or not show_date or not show_time:
+            error = 'Please select a valid movie, screen, date and time'
+        elif show_date < today:
+            error = 'Showtime date cannot be in the past'
+        else:
+            showtime = model.Showtime(
+                movie = movie,
+                screen = screen,
+                date = show_date,
+                time = show_time,
+            )
+            db.session.add(showtime)
+            db.session.commit()
+            return redirect(url_for('main.showtimes'))
+
+    return render_template(
+        'showtime_form.html',
+        movies = movies,
+        screens = screens,
+        today = today.isoformat(),
+        error = error)
+
+
+@bp.route('/showtime/<int:showtime_id>/delete', methods = ['GET', 'POST'])
+@flask_login.login_required
+def delete_showtime(showtime_id):
+    if not flask_login.current_user.is_manager:
+        abort(403, 'Only managers can delete showtimes')
+
+    showtime = db.get_or_404(model.Showtime, showtime_id)
+    if showtime.bookings:
+        flash('Cannot delete a showtime that already has a booking')
+        return redirect(url_for('main.showtimes'))
+
+    db.session.delete(showtime)
+    db.session.commit()
+    return redirect(url_for('main.showtimes'))
+
 
 @bp.route('/movies/add', methods = ['GET', 'POST'])
 @flask_login.login_required
@@ -246,7 +319,7 @@ def add_movie():
             )
             db.session.add(movie)
             db.session.commit()
-            two_week_schedule(movie)
+            #two_week_schedule(movie)
             return redirect(url_for('main.index'))
 
     return render_template(
@@ -400,10 +473,10 @@ def index():
 @bp.route("/showtimes")
 def showtimes():
     ensure_demo_data()
-    two_week_schedule()
+    #two_week_schedule()
 
     today = datetime.date.today()
-    end_date = today + datetime.timedelta(days = 13)
+    #end_date = today + datetime.timedelta(days = 13)
     movie_id = request.args.get('movie_id', type = int)
     selected_movie = None
 
@@ -411,8 +484,7 @@ def showtimes():
         db.select(model.Showtime)
         .join(model.Showtime.movie)
         .where(model.Movie.status == model.MovieStatus.NOW_SHOWING,
-               model.Showtime.date >= today,
-               model.Showtime.date <= end_date).order_by(model.Showtime.date, model.Showtime.time)   
+               model.Showtime.date >= today).order_by(model.Showtime.date, model.Showtime.time)
     )
 
     if movie_id is not None:
@@ -441,7 +513,7 @@ def update_movie_status(movie_id):
         abort(400, "Invalid movie status")
 
     db.session.commit()
-    two_week_schedule(movie)
+    #two_week_schedule(movie)
     return redirect(url_for("main.index"))
 
 
