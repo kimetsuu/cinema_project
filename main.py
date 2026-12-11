@@ -57,52 +57,6 @@ def read_optional_text(form, field, label, max_length):
     if len(value) > max_length:
         return None, f'{label} exceeds max length of {max_length} characters'
     return (value or None), None
-'''
-def two_week_schedule(movie = None):
-    screens = db.session.execute(db.select(model.Screen).order_by(model.Screen.id)).scalars().all()
-    if not screens:
-        return
-
-    if movie is not None:
-        movies = [movie] if movie.status == model.MovieStatus.NOW_SHOWING else []
-    else:
-        movies = db.session.execute(
-            db.select(model.Movie).where(model.Movie.status == model.MovieStatus.NOW_SHOWING)
-        ).scalars().all()
-
-    if not movies:
-        return
-
-    today = datetime.date.today()
-    window_dates = [today + datetime.timedelta(days = offset) for offset in range(14)]
-    time_slots = [
-        datetime.time(14, 0),
-        datetime.time(16, 30),
-        datetime.time(19, 0),
-        datetime.time(21, 15)
-    ]
-
-    added = False
-    for m in movies:
-        existing_dates = {
-            s.date for s in m.showtimes if today <= s.date <= window_dates[-1]
-        }
-        for day_offset, show_date in enumerate(window_dates):
-            if show_date in existing_dates:
-                continue
-            screen = screens[(m.id + day_offset) % len(screens)]
-            slot1 = time_slots[(m.id + day_offset) % 2]
-            slot2 = time_slots[2 + ((m.id + day_offset) % 2)]
-            db.session.add_all([
-                model.Showtime(movie = m, screen = screen, date = show_date, time = slot1),
-                model.Showtime(movie = m, screen = screen, date = show_date, time = slot2)
-            ])
-
-            added = True
-
-    if added:
-        db.session.commit()
-'''
 
 def ensure_demo_data():
     existing_ticket = db.session.execute(db.select(model.Ticket).limit(1)).scalar_one_or_none()
@@ -119,64 +73,6 @@ def ensure_demo_data():
         for day, price in ticket_prices:
             db.session.add(model.Ticket(day = day, price = price))
             db.session.commit()
-    
-    '''
-    existing_movie = db.session.execute(db.select(model.Movie).limit(1)).scalar_one_or_none()
-    if existing_movie is not None:
-        return
-    
-    movie_specs = [
-        (1, 'Dune Part Two', 166, 'PG-13', 'dune2.jpg', model.MovieStatus.NOW_SHOWING),
-        (2, 'Oppenheimer', 180, 'R', 'oppenheimer', model.MovieStatus.NOW_SHOWING),
-        (3, 'Project Hail Mary', 156, 'PG-13', 'hail_mary', model.MovieStatus.NOW_SHOWING),
-        (4, 'The Hunger Games: Sunrise on the Reaping', 158, 'PG-13', 'hunger_games', model.MovieStatus.NOW_SHOWING),
-        (5, 'Dune: Part Three', 165, 'PG-13', 'dune3', model.MovieStatus.NOW_SHOWING),
-        (6, 'Children of Blood and Bone', 130, 'PG-13', 'blood_n_bone', model.MovieStatus.NOW_SHOWING),
-        (7, 'Sonic the Hedgehog 4', 110, 'PG', 'sonic4', model.MovieStatus.NOW_SHOWING),
-        (8, 'Shrek 5', 100, 'PG', 'shrek5', model.MovieStatus.NOW_SHOWING),
-        (9, 'Godzilla x Kong: Supernova', 125, 'PG-13', 'godzilla', model.MovieStatus.NOW_SHOWING),
-        (10, 'Spider-Man: Across the Spider-Verse', 140, 'PG', None, model.MovieStatus.NOW_SHOWING),
-        (11, 'Poor Things', 141, 'R', None, model.MovieStatus.NOW_SHOWING),
-        (12, 'The Holdovers', 133, 'R', None, model.MovieStatus.NOW_SHOWING),
-        (13, 'Civil War', 109, 'R', None, model.MovieStatus.NOW_SHOWING),
-        (14, 'Challengers', 131, 'R', None, model.MovieStatus.NOW_SHOWING),
-        (15, 'Inside Out 2', 96, 'PG', None, model.MovieStatus.NOW_SHOWING),
-        (16, 'The Batman Part II', 170, 'PG-13', None, model.MovieStatus.UPCOMING),
-        (17, 'Avatar: Fire and Ash', 190, 'PG-13', None, model.MovieStatus.UPCOMING),
-        (18, 'Beyond the Spider-Verse', 140, 'PG', None, model.MovieStatus.UPCOMING),
-        (19, 'The Odyssey', 160, 'PG-13', None, model.MovieStatus.UPCOMING),
-        (20, 'Toy Story 5', 105, 'G', None, model.MovieStatus.UPCOMING),
-        (21, 'Avengers: Doomsday', 165, 'PG-13', None, model.MovieStatus.UPCOMING),
-        (22, 'Star Wars: The Mandalorian & Grogu', 135, 'PG-13', None, model.MovieStatus.UPCOMING),
-        (23, 'Inception', 148, 'PG-13', None, model.MovieStatus.ARCHIVED),
-        (24, 'The Dark Knight', 152, 'PG-13', None, model.MovieStatus.ARCHIVED),
-        (25, 'Interstellar', 169, 'PG-13', None, model.MovieStatus.ARCHIVED),
-        (26, 'Parasite', 132, 'R', None, model.MovieStatus.ARCHIVED),
-        (27, 'Everything Everywhere All at Once', 139, 'R', None, model.MovieStatus.ARCHIVED),
-        (28, 'Whiplash', 106, 'R', None, model.MovieStatus.ARCHIVED),
-        (29, 'Blade Runner 2049', 164, 'R', None, model.MovieStatus.ARCHIVED),
-
-        
-    ]
-    
-
-    movies_by_id = {}
-    for m_id, title, duration, rating, poster_name, status in movie_specs:
-        data, mime = load_poster_from_static(poster_name)
-        movie = model.Movie(
-            id = m_id,
-            title = title,
-            duration = duration,
-            age_rating = rating,
-            poster_data = data,
-            poster_mime_type = mime,
-            status = status
-        )
-        db.session.add(movie)
-        movies_by_id[m_id] = movie
-        db.session.commit()
-
-    '''
 
     existing_screen = db.session.execute(db.select(model.Screen).limit(1)).scalar_one_or_none()
     if existing_screen is None:
@@ -186,40 +82,6 @@ def ensure_demo_data():
             model.Screen(id=3, rows=10, cols=12),
         ])
         db.session.commit()
-    
-    '''
-    screen1 = model.Screen(id = 1, rows = 8, cols = 10)
-    screen2 = model.Screen(id = 2, rows = 6, cols = 8)
-    screen3 = model.Screen(id = 3, rows = 10, cols = 12)
-    db.session.add_all([screen1, screen2, screen3])
-
-    today = datetime.date.today()
-    tomorrow = today + datetime.timedelta(days = 1)
-
-    
-    showtimes = [
-        model.Showtime(id = 1, movie = movies_by_id[1], screen = screen1, date = today, time = datetime.time(15, 0)),
-        model.Showtime(id = 2, movie = movies_by_id[1], screen = screen1, date = today, time = datetime.time(19, 30)),
-        model.Showtime(id = 3, movie = movies_by_id[2], screen = screen2, date = today, time = datetime.time(18, 0)),
-        model.Showtime(id = 4, movie = movies_by_id[3], screen = screen2, date = tomorrow, time = datetime.time(16, 15)),
-        model.Showtime(id = 5, movie = movies_by_id[2], screen = screen1, date = tomorrow, time = datetime.time(20, 45)),
-        model.Showtime(id = 6, movie = movies_by_id[5], screen = screen3, date = today, time = datetime.time(20, 0)),
-        model.Showtime(id = 7, movie = movies_by_id[7], screen = screen2, date = today, time = datetime.time(14, 0)),
-        model.Showtime(id = 8, movie = movies_by_id[6], screen = screen1, date = tomorrow, time = datetime.time(17, 30)),
-        model.Showtime(id = 9, movie = movies_by_id[8], screen = screen3, date = tomorrow, time = datetime.time(12, 30)),
-        model.Showtime(id = 10, movie = movies_by_id[9], screen = screen3, date = tomorrow, time = datetime.time(21, 15)),
-        model.Showtime(id = 11, movie = movies_by_id[4], screen = screen1, date = today, time = datetime.time(17, 0)),
-        model.Showtime(id = 12, movie = movies_by_id[10], screen = screen2, date = today, time = datetime.time(16, 0)),
-        model.Showtime(id = 13, movie = movies_by_id[11], screen = screen3, date = today, time = datetime.time(17, 30)),
-        model.Showtime(id = 14, movie = movies_by_id[12], screen = screen2, date = today, time = datetime.time(20, 30)),
-        model.Showtime(id = 15, movie = movies_by_id[13], screen = screen1, date = tomorrow, time = datetime.time(15, 0)),
-        model.Showtime(id = 16, movie = movies_by_id[14], screen = screen2, date = tomorrow, time = datetime.time(19, 0)),
-        model.Showtime(id = 17, movie = movies_by_id[15], screen = screen3, date = tomorrow, time = datetime.time(15, 30)),
-    ]
-    
-    db.session.add_all(showtimes)
-    db.session.commit()
-    '''
 
 @bp.route('/showtimes/add', methods = ['GET', 'POST'])
 @flask_login.login_required
@@ -312,24 +174,24 @@ def add_movie():
             duration = 0
 
         data, mime, poster_error = read_uploaded_poster(request.files.get('poster'))
-        synopsis, synopsis_error = read_synopsis(request.form)          # NEW
-        director, director_error = read_optional_text(request.form, 'director', 'Director', model.Movie.MAX_DIRECTOR_LENGTH)   # NEW
-        cast_members, cast_error = read_optional_text(request.form, 'cast_members', 'Cast', model.Movie.MAX_CAST_LENGTH)       # NEW
-        genre, genre_error = read_optional_text(request.form, 'genre', 'Genre', model.Movie.MAX_GENRE_LENGTH)                  # NEW
+        synopsis, synopsis_error = read_synopsis(request.form)
+        director, director_error = read_optional_text(request.form, 'director', 'Director', model.Movie.MAX_DIRECTOR_LENGTH)
+        cast_members, cast_error = read_optional_text(request.form, 'cast_members', 'Cast', model.Movie.MAX_CAST_LENGTH)
+        genre, genre_error = read_optional_text(request.form, 'genre', 'Genre', model.Movie.MAX_GENRE_LENGTH)
 
 
         if not title or duration <= 0 or not age_rating:
             error = 'Please provide a valid title, duration and age rating'
         elif poster_error:
             error = poster_error
-        elif synopsis_error:                                            # NEW
-            error = synopsis_error                                      # NEW
-        elif director_error:                                            # NEW
-            error = director_error                                      # NEW
-        elif cast_error:                                                # NEW
-            error = cast_error                                          # NEW
-        elif genre_error:                                               # NEW
-            error = genre_error                                         # NEW
+        elif synopsis_error:
+            error = synopsis_error
+        elif director_error:
+            error = director_error
+        elif cast_error:
+            error = cast_error
+        elif genre_error:
+            error = genre_error
         elif status_name not in model.MovieStatus.__members__:
             error = 'Invalid movie status'
         else:
@@ -340,14 +202,13 @@ def add_movie():
                 status = model.MovieStatus[status_name],
                 poster_data = data,
                 poster_mime_type = mime,
-                synopsis = synopsis, # NEW
-                director = director,                                    # NEW
-                cast_members = cast_members,                            # NEW
-                genre = genre                                          # NEW
+                synopsis = synopsis,
+                director = director,
+                cast_members = cast_members,
+                genre = genre
             )
             db.session.add(movie)
             db.session.commit()
-            #two_week_schedule(movie)
             return redirect(url_for('main.index'))
 
     return render_template(
@@ -378,24 +239,24 @@ def edit_movie(movie_id):
             duration = 0
 
         data, mime, poster_error = read_uploaded_poster(request.files.get('poster'))
-        synopsis, synopsis_error = read_synopsis(request.form)          # NEW
-        director, director_error = read_optional_text(request.form, 'director', 'Director', model.Movie.MAX_DIRECTOR_LENGTH)   # NEW
-        cast_members, cast_error = read_optional_text(request.form, 'cast_members', 'Cast', model.Movie.MAX_CAST_LENGTH)       # NEW
-        genre, genre_error = read_optional_text(request.form, 'genre', 'Genre', model.Movie.MAX_GENRE_LENGTH)                  # NEW
+        synopsis, synopsis_error = read_synopsis(request.form)
+        director, director_error = read_optional_text(request.form, 'director', 'Director', model.Movie.MAX_DIRECTOR_LENGTH)
+        cast_members, cast_error = read_optional_text(request.form, 'cast_members', 'Cast', model.Movie.MAX_CAST_LENGTH)
+        genre, genre_error = read_optional_text(request.form, 'genre', 'Genre', model.Movie.MAX_GENRE_LENGTH)
 
 
         if not title or duration <= 0 or not age_rating:
             error = 'Please provide a valid title, duration, and age rating'
         elif poster_error:
             error = poster_error
-        elif synopsis_error:                                            # NEW
-            error = synopsis_error 
-        elif director_error:                                            # NEW
-            error = director_error                                      # NEW
-        elif cast_error:                                                # NEW
-            error = cast_error                                          # NEW
-        elif genre_error:                                               # NEW
-            error = genre_error                                         # NEW                                     # NEW
+        elif synopsis_error:
+            error = synopsis_error
+        elif director_error:
+            error = director_error
+        elif cast_error:
+            error = cast_error
+        elif genre_error:
+            error = genre_error
         elif status_name not in model.MovieStatus.__members__:
             error = 'Invalid movie status'
         else:
@@ -403,10 +264,10 @@ def edit_movie(movie_id):
             movie.duration = duration
             movie.age_rating = age_rating
             movie.status = model.MovieStatus[status_name]
-            movie.synopsis = synopsis  # NEW
-            movie.director = director                                   # NEW
-            movie.cast_members = cast_members                           # NEW
-            movie.genre = genre                                         # NEW
+            movie.synopsis = synopsis
+            movie.director = director
+            movie.cast_members = cast_members
+            movie.genre = genre
             if data is not None:
                 movie.poster_data = data
                 movie.poster_mime_type = mime
@@ -556,14 +417,11 @@ def movie_detail(movie_id):
 @bp.route("/showtimes")
 def showtimes():
     ensure_demo_data()
-    #two_week_schedule()
 
     today = datetime.date.today()
-    #end_date = today + datetime.timedelta(days = 13)
     movie_id = request.args.get('movie_id', type = int)
     selected_movie = None
 
-    # NEW: optional filters (a single date and a start-time range)
     date_str = request.args.get('date', '').strip()
     time_from_str = request.args.get('time_from', '').strip()
     time_to_str = request.args.get('time_to', '').strip()
@@ -589,7 +447,6 @@ def showtimes():
         selected_movie = db.get_or_404(model.Movie, movie_id)
         query = query.where(model.Showtime.movie_id == movie_id)
 
-    # NEW: apply the filters that were provided
     if filter_date:
         query = query.where(model.Showtime.date == filter_date)
     if time_from:
@@ -606,10 +463,10 @@ def showtimes():
         'showtimes.html',
         by_date = by_date,
         selected_movie = selected_movie,
-        today = today.isoformat(),                                                   # NEW
-        filter_date = filter_date.isoformat() if filter_date else '',                # NEW
-        time_from = time_from.strftime('%H:%M') if time_from else '',                # NEW
-        time_to = time_to.strftime('%H:%M') if time_to else ''                       # NEW
+        today = today.isoformat(),
+        filter_date = filter_date.isoformat() if filter_date else '',
+        time_from = time_from.strftime('%H:%M') if time_from else '',
+        time_to = time_to.strftime('%H:%M') if time_to else ''
     )
 
 @bp.route("/movie/<int:movie_id>/status", methods=["POST"])
@@ -626,7 +483,6 @@ def update_movie_status(movie_id):
         abort(400, "Invalid movie status")
 
     db.session.commit()
-    #two_week_schedule(movie)
     return redirect(url_for("main.index"))
 
 
