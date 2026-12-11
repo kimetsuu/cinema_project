@@ -3,6 +3,7 @@ import os
 import dotenv
 from flask import Flask
 from flask_login import LoginManager
+from flask_wtf.csrf import CSRFProtect
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import DeclarativeBase
 
@@ -13,6 +14,7 @@ class Base(DeclarativeBase):
 db = SQLAlchemy(model_class = Base)
 login_manager = LoginManager()
 login_manager.login_view = 'auth.login'
+csrf = CSRFProtect()
 
 if TYPE_CHECKING:
     Model = Base
@@ -28,6 +30,7 @@ def create_app(test_config = None):
 
     db.init_app(app)
     login_manager.init_app(app)
+    csrf.init_app(app)
 
     from . import model
     with app.app_context():

@@ -18,6 +18,7 @@
                 {% endif %}
                 {% if current_user.role.name == 'MANAGER' %}
                     <li><a href="{{ url_for('main.manage_food') }}">Food</a></li>
+                    <a href="{{ url_for('main.manage_packages') }}">Packages</a>
                 {% endif %}
                 <li><span class="nav-user">{{ current_user.name }}
                     {% if current_user.role.name == 'MANAGER' %}(Manager){% endif %}</span></li>

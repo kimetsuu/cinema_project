@@ -15,6 +15,28 @@
     {% else %}
         <h1>Showtimes (Next 2 Weeks)</h1>
     {% endif %}
+    <form method="get" action="{{ url_for('main.showtimes') }}" class="showtime-filter">
+        {% if selected_movie %}
+            <input type="hidden" name="movie_id" value="{{ selected_movie.id }}">
+        {% endif %}
+        <label>
+            Date
+            <input type="date" name="date" min="{{ today }}" value="{{ filter_date }}">
+        </label>
+        <label>
+            From
+            <input type="time" name="time_from" value="{{ time_from }}">
+        </label>
+        <label>
+            To
+            <input type="time" name="time_to" value="{{ time_to }}">
+        </label>
+        <button type="submit" class="btn">Filter</button>
+        {% if filter_date or time_from or time_to %}
+            <a href="{{ url_for('main.showtimes', movie_id = selected_movie.id if selected_movie else None) }}">Clear</a>
+        {% endif %}
+    </form>
+
     {% for date, items in by_date.items() %}
         <section class="showtime-day">
             <h2>{{ date.strftime('%A, %d %B') }}</h2>
@@ -26,15 +48,15 @@
                             <img class="showtime-poster" src="{{ url_for('main.movie_poster', movie_id=s.movie.id) }}" alt="{{ s.movie.title }} poster">
                         {% endif %}
                         <span class="showtime-movie">
-                            <strong>{{ s.movie.title }}</strong>
-                            <small>{{ s.movie.duration }} min · {{ s.movie.age_rating }}</small>
-                        </span>
+                            <strong><a href="{{ url_for('main.movie_detail', movie_id=s.movie.id) }}">{{ s.movie.title }}</a></strong>
+                            <small>{{ s.movie.duration }} min · {{ s.movie.age_rating }}{% if s.movie.genre %} · {{ s.movie.genre }}{% endif %}</small>                        </span>
                         <span class="showtime-screen">Screen {{ s.screen.id }}</span>
 
                         {% if (current_user.is_authenticated and current_user.is_manager) %}
                             <form action="{{ url_for('main.delete_showtime', showtime_id=s.id) }}"
                                   method="post"
                                   onsubmit="return confirm('Delete this showtime?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-danger">Delete</button>
                             </form>
                         {% else %}
@@ -45,6 +67,9 @@
             </ul>
         </section>
     {% else %}
-        <p>No showtimes scheduled yet.</p>
-    {% endfor %}
+        {% if filter_date or time_from or time_to %}
+            <p>No showtimes match your filters.</p>
+        {% else %}
+            <p>No showtimes scheduled yet.</p>
+        {% endif %}    {% endfor %}
 {% endblock %}

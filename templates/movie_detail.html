@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ movie.title }} — Cinema{% endblock %}
+
+{% block content %}
+<div class="movie-detail">
+    {% if movie.poster_data %}
+        <img class="movie-poster" src="{{ url_for('main.movie_poster', movie_id=movie.id) }}" alt="{{ movie.title }} poster">
+    {% else %}
+        <div class="movie-poster poster-placeholder">No poster</div>
+    {% endif %}
+    <div class="movie-info">
+        <h1>{{ movie.title }}</h1>
+        <p><strong>Duration:</strong> {{ movie.duration }} min · <strong>Rating:</strong> {{ movie.age_rating }}</p>
+        {% if movie.genre %}<p><strong>Genre:</strong> {{ movie.genre }}</p>{% endif %}
+        {% if movie.director %}<p><strong>Director:</strong> {{ movie.director }}</p>{% endif %}
+        {% if movie.cast_members %}<p><strong>Cast:</strong> {{ movie.cast_members }}</p>{% endif %}
+        <span class="status-badge">{{ movie.status.value }}</span>
+
+        <h2>Synopsis</h2>
+        {% if movie.synopsis %}
+            <p class="movie-synopsis">{{ movie.synopsis }}</p>
+        {% else %}
+            <p><em>No synopsis available yet.</em></p>
+        {% endif %}
+
+        {% if current_user.is_authenticated and current_user.is_manager %}
+            <a class="btn" href="{{ url_for('main.edit_movie', movie_id=movie.id) }}">Edit movie / synopsis</a>
+            {% if movie.synopsis %}
+                <form action="{{ url_for('main.delete_movie_synopsis', movie_id=movie.id) }}" method="post"
+                      onsubmit="return confirm('Remove the synopsis?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger">Remove synopsis</button>
+                </form>
+            {% endif %}
+        {% elif movie.status.name == 'NOW_SHOWING' %}
+            <a class="btn" href="{{ url_for('main.showtimes', movie_id=movie.id) }}">See availability</a>
+        {% endif %}
+
+        <p><a href="{{ url_for('main.index') }}">&larr; Back to movies</a></p>
+    </div>
+</div>
+{% endblock %}

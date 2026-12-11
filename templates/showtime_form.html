@@ -12,6 +12,7 @@
         <a href="{{ url_for('main.index') }}" class="btn">Back to Movies</a>
     {% else %}
         <form method="post" class="auth-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <label>
                 Movie
                 <select name="movie_id" required>

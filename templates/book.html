@@ -16,6 +16,7 @@
 {% if error %}<p style="color:#c0392b">{{ error }}</p>{% endif %}
 
 <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="seat-card">
     <div class="screen-bar"></div>
     <div class="screen-label">SCREEN</div>
@@ -41,6 +42,32 @@
     </div>
   </div>
 
+    {% if packages %}
+  <div class="seat-card">
+    <h2>Save with a package</h2>
+    <div class="packages">
+      <label class="package">
+        <input type="radio" name="package_id" value="" checked>
+        <strong>No package</strong>
+        <span>Pay per seat</span>
+      </label>
+      {% for p in packages %}
+      {% set separate = p.separate_price(unit_price) %}
+      <label class="package">
+        <input type="radio" name="package_id" value="{{ p.id }}" data-seats="{{ p.seats }}" data-price="{{ p.price }}">
+        <strong>{{ p.name }}</strong>
+        <span>{{ p.seats }} tickets{% for pf in p.foods %} + {{ pf.quantity }} × {{ pf.food.name }}{% endfor %}</span>
+        <strong>€ {{ '%.2f'|format(p.price) }}</strong>
+        {% if separate > p.price %}
+        <s>€ {{ '%.2f'|format(separate) }}</s>
+        <em>Save € {{ '%.2f'|format(separate - p.price) }}</em>
+        {% endif %}
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
   <div class="seat-summary">
     <div>
       <div id="seat-list" class="seat-list">No seats selected</div>
@@ -52,12 +79,25 @@
 
 <script>
   const price = {{ unit_price|tojson }};
-  const boxes = document.querySelectorAll('.seat input');
-  boxes.forEach(b => b.addEventListener('change', () => {
-    const sel = [...boxes].filter(x => x.checked).map(x => x.value);
+  const boxes = [...document.querySelectorAll('.seat input')];
+  const packages = [...document.querySelectorAll('input[name=package_id]')];
+
+  function update() {
+    const sel = boxes.filter(b => b.checked).map(b => b.value);
+    const pkg = packages.find(p => p.checked && p.value);
+    const max = pkg ? +pkg.dataset.seats : Infinity;
+
+    // with a package you can't select more seats than it includes
+    boxes.forEach(b => b.disabled = b.closest('.seat').classList.contains('booked') || (!b.checked && sel.length >= max));
+
     document.getElementById('seat-list').textContent =
-      sel.length ? 'Seats: ' + sel.join(', ') : 'No seats selected';
-    document.getElementById('total').textContent = (sel.length * price).toFixed(2);
-  }));
+      sel.length ? 'Seats: ' + sel.join(', ') : (pkg ? `Select ${max} seats` : 'No seats selected');
+    document.getElementById('total').textContent = (pkg ? +pkg.dataset.price : sel.length * price).toFixed(2);
+    document.getElementById('confirm').disabled = pkg ? sel.length !== max : false;
+  }
+
+  boxes.forEach(b => b.addEventListener('change', update));
+  packages.forEach(p => p.addEventListener('change', () => { boxes.forEach(b => b.checked = false); update(); }));
+  update();
 </script>
 {% endblock %}

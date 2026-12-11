@@ -8,6 +8,7 @@
     {% endif %}
 
     <form method = 'post' enctype = "multipart/form-data" class = "auth-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label>
             Title
             <input type = 'text' name = 'title' value = "{{ movie.title if movie else '' }}" required>
@@ -19,6 +20,22 @@
         <label>
             Age Rating
             <input type = 'text' name = 'age_rating' value = "{{ movie.age_rating if movie else ''}}" required>
+        </label>
+                <label>
+            Genre (optional)
+            <input type = 'text' name = 'genre' maxlength = '64' value = "{{ movie.genre if movie and movie.genre else '' }}">
+        </label>
+        <label>
+            Director (optional)
+            <input type = 'text' name = 'director' maxlength = '128' value = "{{ movie.director if movie and movie.director else '' }}">
+        </label>
+        <label>
+            Cast (optional, comma-separated)
+            <input type = 'text' name = 'cast_members' maxlength = '512' value = "{{ movie.cast_members if movie and movie.cast_members else '' }}">
+        </label>
+        <label>
+            Synopsis (optional{% if movie %}; clear it to remove the current one{% endif %})
+            <textarea name = 'synopsis' rows = '6' maxlength = '2000'>{{ movie.synopsis if movie and movie.synopsis else '' }}</textarea>
         </label>
         <label>
             Status

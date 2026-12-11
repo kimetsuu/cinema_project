@@ -2,14 +2,23 @@
 
 {% macro render_movie_card(movie, allow_booking=True) %}
     <div class="movie-card">
-        {% if movie.poster_data %}
-            <img class="movie-poster" src="{{ url_for('main.movie_poster', movie_id=movie.id) }}" alt="{{ movie.title }} poster">
-        {% else %}
-            <img class="movie-poster" src="{{ url_for('static', filename='posters/default.jpg') }}" alt="Default poster">
-        {% endif %}
-        <h2>{{ movie.title }}</h2>
+        <a href="{{ url_for('main.movie_detail', movie_id=movie.id) }}">
+            {% if movie.poster_data %}
+                <img class="movie-poster" src="{{ url_for('main.movie_poster', movie_id=movie.id) }}" alt="{{ movie.title }} poster">
+            {% else %}
+                <div class="movie-poster poster-placeholder">No poster</div>
+            {% endif %}
+        </a>
+        <h2><a href="{{ url_for('main.movie_detail', movie_id=movie.id) }}">{{ movie.title }}</a></h2>
         <p><strong>Duration:</strong> {{ movie.duration }} min</p>
         <p><strong>Rating:</strong> {{ movie.age_rating }}</p>
+        {% if movie.genre %}<p><strong>Genre:</strong> {{ movie.genre }}</p>{% endif %}
+
+        {% if movie.synopsis %}
+            <p>{{ movie.synopsis|truncate(100) }}</p>
+        {% endif %}
+
+        <a class="btn" style="margin-right: 0.5rem;" href="{{ url_for('main.movie_detail', movie_id=movie.id) }}">Details</a>
 
         {% if allow_booking %}
             {% if not (current_user.is_authenticated and current_user.is_manager) %}
@@ -24,6 +33,7 @@
                   method="post"
                   enctype="multipart/form-data"
                   style="margin-top: 0.75rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="file" name="poster" accept="image/*" required>
                 <input type="submit" value="Upload poster">
             </form>
@@ -31,6 +41,7 @@
             <form action="{{ url_for('main.update_movie_status', movie_id=movie.id) }}"
                   method="post"
                   style="margin-top: 0.5rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <select name="status">
                     {% for s in statuses %}
                         <option value="{{ s.name }}" {% if movie.status == s %}selected{% endif %}>
@@ -46,6 +57,7 @@
                 <form action="{{ url_for('main.delete_movie', movie_id=movie.id) }}"
                       method="post"
                       onsubmit="return confirm('Delete {{ movie.title }}?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-danger">Delete</button>
                 </form>
             </div>

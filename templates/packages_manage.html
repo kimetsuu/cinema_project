@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+
+{% block title %}Packages – Cinema{% endblock %}
+
+{% block content %}
+<h1>Packages</h1>
+{% if error %}<p style="color:#c0392b">{{ error }}</p>{% endif %}
+
+<form method="POST" class="seat-card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>New package</h2>
+  <input name="name" placeholder="Name (e.g. Movie night)" required>
+  <input name="seats" type="number" min="1" placeholder="Tickets" required>
+  <input name="price" type="number" min="0.01" step="0.01" placeholder="Price €" required>
+  <h3>Food included</h3>
+  {% for f in foods %}
+  <label>{{ f.name }} <input name="qty_{{ f.id }}" type="number" min="0" max="20" value="0"></label>
+  {% endfor %}
+  <button type="submit" class="btn">Add package</button>
+</form>
+
+<ul class="showtime-list">
+  {% for p in packages %}
+  <li class="showtime-row">
+    <span class="showtime-movie">
+      <strong>{{ p.name }}</strong>
+      <small>{{ p.seats }} tickets{% for pf in p.foods %} + {{ pf.quantity }} × {{ pf.food.name }}{% endfor %}</small>
+    </span>
+    <span><strong>€{{ '%.2f'|format(p.price) }}</strong></span>
+    <form method="POST" action="{{ url_for('main.toggle_package', package_id=p.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn">{{ 'Deactivate' if p.active else 'Activate' }}</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}
