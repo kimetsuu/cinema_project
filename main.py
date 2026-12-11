@@ -316,7 +316,6 @@ def delete_movie_synopsis(movie_id):
 @bp.route('/showtime/<int:showtime_id>/book', methods = ['GET', 'POST'])
 @flask_login.login_required
 def book_showtime(showtime_id):
-    ensure_package_data()
     showtime = db.session.get(model.Showtime, showtime_id)
     taken_seats = get_taken_seats(showtime)
     unit_price = get_ticket_price(showtime.date)
@@ -523,40 +522,9 @@ def update_movie_poster(movie_id):
     db.session.commit()
     return redirect(url_for("main.index"))
 
-def ensure_food_data():
-    first = db.session.execute(db.select(model.FoodDrink).limit(1)).scalar_one_or_none()
-    if first is None:
-        items = [
-            ('Popcorn Small', 4.50),
-            ('Popcorn Medium', 5.50),
-            ('Popcorn Large', 6.50),
-            ('Chips Small', 3.50),
-            ('Chips Medium', 4.50),
-            ('Chips Large', 5.50),
-            ('Nachos with Cheese', 5.00),
-            ('Hot Dog', 5.50),
-            ('Cola', 3.50),
-            ('Orange Soda', 3.50),
-            ('Sprite', 3.50),
-            ('Water', 2.00),
-            ('Popcorn Medium + Drink Combo', 8.50),
-        ]
-        for name, price in items:
-            db.session.add(model.FoodDrink(name = name, price = price))
-        db.session.commit()
-
-    foods = db.session.execute(db.select(model.FoodDrink)).scalars().all()
-    showtimes = db.session.execute(db.select(model.Showtime)).scalars().all()
-    for showtime in showtimes:
-        if not showtime.food_drinks:
-            showtime.food_drinks = list(foods)
-    db.session.commit()
-
-
 @bp.route('/bookings/<int:booking_id>/food', methods = ['GET', 'POST'])
 @flask_login.login_required
 def booking_food(booking_id):
-    ensure_food_data()
     booking = db.get_or_404(model.Booking, booking_id)
     if booking.user_id != flask_login.current_user.id:
         abort(403)
@@ -614,35 +582,11 @@ def manage_food():
     foods = db.session.execute(db.select(model.FoodDrink).order_by(model.FoodDrink.id)).scalars().all()
     return render_template('food_manage.html', foods = foods, error = error)
 
-def ensure_package_data():
-    if db.session.execute(db.select(model.Package).limit(1)).scalar_one_or_none():
-        return
-    ensure_food_data()
-    foods = {f.name: f for f in db.session.execute(db.select(model.FoodDrink)).scalars()}
-    items = [
-        ('Duo', 2, 16.00, {}),
-        ('Trio', 3, 23.50, {}),
-        ('Group', 4, 30.00, {}),
-        ('Party', 5, 36.50, {}),
-        ('Date night', 2, 26.00, {'Popcorn Large': 1, 'Cola': 2}),
-        ('Movie night', 3, 33.00, {'Popcorn Large': 2}),
-        ('Family', 4, 52.00, {'Popcorn Large': 2, 'Cola': 4}),
-    ]
-    for name, seats, price, included in items:
-        package = model.Package(name = name, seats = seats, price = price)
-        for food_name, qty in included.items():
-            if food_name in foods:
-                package.foods.append(model.PackageFood(food = foods[food_name], quantity = qty))
-        db.session.add(package)
-    db.session.commit()
-
-
 @bp.route('/packages', methods = ['GET', 'POST'])
 @flask_login.login_required
 def manage_packages():
     if flask_login.current_user.role != model.UserRole.MANAGER:
         abort(403, 'Only managers can manage packages')
-    ensure_package_data()
 
     foods = db.session.execute(db.select(model.FoodDrink).order_by(model.FoodDrink.id)).scalars().all()
     error = None
