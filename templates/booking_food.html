@@ -36,7 +36,7 @@
 
 <h1>Add food and drinks</h1>
 <p class="food-sub">{{ booking.showtime.movie.title }} - {{ booking.showtime.date.strftime('%A, %d %B') }} at {{ booking.showtime.time.strftime('%H:%M') }}</p>
-
+<p class="food-sub">Booking total so far: €{{ '%.2f'|format(booking.grand_total) }}</p>
 {% if error %}<p style="color:#c0392b">{{ error }}</p>{% endif %}
 
 <form method="POST">

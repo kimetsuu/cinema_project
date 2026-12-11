@@ -46,6 +46,17 @@ def read_uploaded_poster(file_storage):
         return None, None, f'Poster exceeds max size of {model.Movie.MAX_POSTER_SIZE // (1024 * 1024)} MB'
     return data, file_storage.content_type, None
 
+def read_synopsis(form):
+    synopsis = form.get('synopsis', '').strip()
+    if len(synopsis) > model.Movie.MAX_SYNOPSIS_LENGTH:
+        return None, f'Synopsis exceeds max length of {model.Movie.MAX_SYNOPSIS_LENGTH} characters'
+    return (synopsis or None), None
+
+def read_optional_text(form, field, label, max_length):
+    value = form.get(field, '').strip()
+    if len(value) > max_length:
+        return None, f'{label} exceeds max length of {max_length} characters'
+    return (value or None), None
 '''
 def two_week_schedule(movie = None):
     screens = db.session.execute(db.select(model.Screen).order_by(model.Screen.id)).scalars().all()
@@ -301,11 +312,24 @@ def add_movie():
             duration = 0
 
         data, mime, poster_error = read_uploaded_poster(request.files.get('poster'))
+        synopsis, synopsis_error = read_synopsis(request.form)          # NEW
+        director, director_error = read_optional_text(request.form, 'director', 'Director', model.Movie.MAX_DIRECTOR_LENGTH)   # NEW
+        cast_members, cast_error = read_optional_text(request.form, 'cast_members', 'Cast', model.Movie.MAX_CAST_LENGTH)       # NEW
+        genre, genre_error = read_optional_text(request.form, 'genre', 'Genre', model.Movie.MAX_GENRE_LENGTH)                  # NEW
+
 
         if not title or duration <= 0 or not age_rating:
             error = 'Please provide a valid title, duration and age rating'
         elif poster_error:
             error = poster_error
+        elif synopsis_error:                                            # NEW
+            error = synopsis_error                                      # NEW
+        elif director_error:                                            # NEW
+            error = director_error                                      # NEW
+        elif cast_error:                                                # NEW
+            error = cast_error                                          # NEW
+        elif genre_error:                                               # NEW
+            error = genre_error                                         # NEW
         elif status_name not in model.MovieStatus.__members__:
             error = 'Invalid movie status'
         else:
@@ -315,7 +339,11 @@ def add_movie():
                 age_rating = age_rating,
                 status = model.MovieStatus[status_name],
                 poster_data = data,
-                poster_mime_type = mime
+                poster_mime_type = mime,
+                synopsis = synopsis, # NEW
+                director = director,                                    # NEW
+                cast_members = cast_members,                            # NEW
+                genre = genre                                          # NEW
             )
             db.session.add(movie)
             db.session.commit()
@@ -350,11 +378,24 @@ def edit_movie(movie_id):
             duration = 0
 
         data, mime, poster_error = read_uploaded_poster(request.files.get('poster'))
+        synopsis, synopsis_error = read_synopsis(request.form)          # NEW
+        director, director_error = read_optional_text(request.form, 'director', 'Director', model.Movie.MAX_DIRECTOR_LENGTH)   # NEW
+        cast_members, cast_error = read_optional_text(request.form, 'cast_members', 'Cast', model.Movie.MAX_CAST_LENGTH)       # NEW
+        genre, genre_error = read_optional_text(request.form, 'genre', 'Genre', model.Movie.MAX_GENRE_LENGTH)                  # NEW
+
 
         if not title or duration <= 0 or not age_rating:
             error = 'Please provide a valid title, duration, and age rating'
         elif poster_error:
             error = poster_error
+        elif synopsis_error:                                            # NEW
+            error = synopsis_error 
+        elif director_error:                                            # NEW
+            error = director_error                                      # NEW
+        elif cast_error:                                                # NEW
+            error = cast_error                                          # NEW
+        elif genre_error:                                               # NEW
+            error = genre_error                                         # NEW                                     # NEW
         elif status_name not in model.MovieStatus.__members__:
             error = 'Invalid movie status'
         else:
@@ -362,6 +403,10 @@ def edit_movie(movie_id):
             movie.duration = duration
             movie.age_rating = age_rating
             movie.status = model.MovieStatus[status_name]
+            movie.synopsis = synopsis  # NEW
+            movie.director = director                                   # NEW
+            movie.cast_members = cast_members                           # NEW
+            movie.genre = genre                                         # NEW
             if data is not None:
                 movie.poster_data = data
                 movie.poster_mime_type = mime
@@ -393,31 +438,58 @@ def delete_movie(movie_id):
     db.session.delete(movie)
     db.session.commit()
     return redirect(url_for('main.index'))
-    
 
+
+@bp.route('/movie/<int:movie_id>/synopsis/delete', methods = ['POST'])
+@flask_login.login_required
+def delete_movie_synopsis(movie_id):
+    if not flask_login.current_user.is_manager:
+        abort(403, 'Only managers can delete synopses')
+
+    movie = db.get_or_404(model.Movie, movie_id)
+    movie.synopsis = None
+    db.session.commit()
+    return redirect(url_for('main.movie_detail', movie_id = movie.id))
+
+    
 @bp.route('/showtime/<int:showtime_id>/book', methods = ['GET', 'POST'])
 @flask_login.login_required
 def book_showtime(showtime_id):
+    ensure_package_data()
     showtime = db.session.get(model.Showtime, showtime_id)
     taken_seats = get_taken_seats(showtime)
     unit_price = get_ticket_price(showtime.date)
     row_labels = [chr(65 + r) for r in range(showtime.screen.rows)]
+    packages = db.session.execute(
+        db.select(model.Package).where(model.Package.active).order_by(model.Package.seats)
+    ).scalars().all()
     error = None
 
     if request.method == 'POST':
         selected_seats = request.form.getlist('seats')
+        # only active packages are accepted, anything else means "no package"
+        package = next((p for p in packages if str(p.id) == request.form.get('package_id')), None)
+
         if not selected_seats:
             error = 'Please select at least one seat'
         elif any(seat in taken_seats for seat in selected_seats):
             error = 'One or more of your selected seat were already taken. Try again'
+        elif package and len(selected_seats) != package.seats:
+            error = f'This package needs exactly {package.seats} seats'
         else:
             booking = model.Booking(
                 user = flask_login.current_user,
                 showtime = showtime,
                 number_of_seats = len(selected_seats),
                 seats = ','.join(selected_seats),
-                total_price = round(len(selected_seats) * unit_price, 2)
+                total_price = package.price if package else round(len(selected_seats) * unit_price, 2),
+                package = package
             )
+            if package:  # included food is free: it is already in the package price
+                booking.food_orders = [
+                    model.BookingFood(food = pf.food, quantity = pf.quantity, unit_price = 0)
+                    for pf in package.foods
+                ]
             db.session.add(booking)
             db.session.commit()
             return redirect(url_for('main.my_bookings'))
@@ -428,6 +500,7 @@ def book_showtime(showtime_id):
         row_labels = row_labels,
         taken_seats = taken_seats,
         unit_price = unit_price,
+        packages = packages,
         error = error
     )
 
@@ -446,7 +519,10 @@ def my_bookings():
 @bp.route('/bookings/<int:booking_id>/cancel', methods = ['POST'])
 @flask_login.login_required
 def cancel_booking(booking_id):
-    booking = db.session.get(model.Booking, booking_id)
+    booking = db.get_or_404(model.Booking, booking_id)
+    if booking.user_id != flask_login.current_user.id:
+        abort(403, 'You can only cancel your own bookings')
+
     db.session.delete(booking)
     db.session.commit()
     return redirect(url_for('main.my_bookings'))
@@ -469,6 +545,13 @@ def index():
         archived = archived
     )
 
+@bp.route('/movie/<int:movie_id>')
+def movie_detail(movie_id):
+    movie = db.get_or_404(model.Movie, movie_id)
+    is_manager = flask_login.current_user.is_authenticated and flask_login.current_user.is_manager
+    if movie.status == model.MovieStatus.ARCHIVED and not is_manager:
+        abort(404)
+    return render_template('movie_detail.html', movie = movie)
 
 @bp.route("/showtimes")
 def showtimes():
@@ -479,6 +562,21 @@ def showtimes():
     #end_date = today + datetime.timedelta(days = 13)
     movie_id = request.args.get('movie_id', type = int)
     selected_movie = None
+
+    # NEW: optional filters (a single date and a start-time range)
+    date_str = request.args.get('date', '').strip()
+    time_from_str = request.args.get('time_from', '').strip()
+    time_to_str = request.args.get('time_to', '').strip()
+    try:
+        filter_date = datetime.date.fromisoformat(date_str) if date_str else None
+        time_from = datetime.time.fromisoformat(time_from_str) if time_from_str else None
+        time_to = datetime.time.fromisoformat(time_to_str) if time_to_str else None
+    except ValueError:
+        flash('Invalid date or time filter')
+        filter_date, time_from, time_to = None, None, None
+    if time_from and time_to and time_from > time_to:
+        flash('The "from" time must be earlier than the "to" time')
+        time_from, time_to = None, None
 
     query = (
         db.select(model.Showtime)
@@ -491,13 +589,28 @@ def showtimes():
         selected_movie = db.get_or_404(model.Movie, movie_id)
         query = query.where(model.Showtime.movie_id == movie_id)
 
+    # NEW: apply the filters that were provided
+    if filter_date:
+        query = query.where(model.Showtime.date == filter_date)
+    if time_from:
+        query = query.where(model.Showtime.time >= time_from)
+    if time_to:
+        query = query.where(model.Showtime.time <= time_to)
+
     showtimes_list = db.session.execute(query).scalars().all()
 
     by_date = {}
     for s in showtimes_list:
         by_date.setdefault(s.date, []).append(s)
-    return render_template('showtimes.html', by_date = by_date, selected_movie = selected_movie)
-
+    return render_template(
+        'showtimes.html',
+        by_date = by_date,
+        selected_movie = selected_movie,
+        today = today.isoformat(),                                                   # NEW
+        filter_date = filter_date.isoformat() if filter_date else '',                # NEW
+        time_from = time_from.strftime('%H:%M') if time_from else '',                # NEW
+        time_to = time_to.strftime('%H:%M') if time_to else ''                       # NEW
+    )
 
 @bp.route("/movie/<int:movie_id>/status", methods=["POST"])
 @flask_login.login_required
@@ -644,6 +757,69 @@ def manage_food():
 
     foods = db.session.execute(db.select(model.FoodDrink).order_by(model.FoodDrink.id)).scalars().all()
     return render_template('food_manage.html', foods = foods, error = error)
+
+def ensure_package_data():
+    if db.session.execute(db.select(model.Package).limit(1)).scalar_one_or_none():
+        return
+    ensure_food_data()
+    foods = {f.name: f for f in db.session.execute(db.select(model.FoodDrink)).scalars()}
+    items = [
+        ('Duo', 2, 16.00, {}),
+        ('Trio', 3, 23.50, {}),
+        ('Group', 4, 30.00, {}),
+        ('Party', 5, 36.50, {}),
+        ('Date night', 2, 26.00, {'Popcorn Large': 1, 'Cola': 2}),
+        ('Movie night', 3, 33.00, {'Popcorn Large': 2}),
+        ('Family', 4, 52.00, {'Popcorn Large': 2, 'Cola': 4}),
+    ]
+    for name, seats, price, included in items:
+        package = model.Package(name = name, seats = seats, price = price)
+        for food_name, qty in included.items():
+            if food_name in foods:
+                package.foods.append(model.PackageFood(food = foods[food_name], quantity = qty))
+        db.session.add(package)
+    db.session.commit()
+
+
+@bp.route('/packages', methods = ['GET', 'POST'])
+@flask_login.login_required
+def manage_packages():
+    if flask_login.current_user.role != model.UserRole.MANAGER:
+        abort(403, 'Only managers can manage packages')
+    ensure_package_data()
+
+    foods = db.session.execute(db.select(model.FoodDrink).order_by(model.FoodDrink.id)).scalars().all()
+    error = None
+
+    if request.method == 'POST':
+        name = request.form.get('name', '').strip()
+        seats = request.form.get('seats', 0, type = int)
+        price = request.form.get('price', 0, type = float)
+        if not name or seats < 1 or price <= 0:
+            error = 'Please provide a name, a number of tickets and a price'
+        else:
+            package = model.Package(name = name, seats = seats, price = round(price, 2))
+            for food in foods:
+                qty = request.form.get(f'qty_{food.id}', 0, type = int)
+                if qty > 0:
+                    package.foods.append(model.PackageFood(food = food, quantity = min(qty, 20)))
+            db.session.add(package)
+            db.session.commit()
+            return redirect(url_for('main.manage_packages'))
+
+    packages = db.session.execute(db.select(model.Package).order_by(model.Package.seats)).scalars().all()
+    return render_template('packages_manage.html', packages = packages, foods = foods, error = error)
+
+
+@bp.route('/packages/<int:package_id>/toggle', methods = ['POST'])
+@flask_login.login_required
+def toggle_package(package_id):
+    if flask_login.current_user.role != model.UserRole.MANAGER:
+        abort(403)
+    package = db.get_or_404(model.Package, package_id)
+    package.active = not package.active
+    db.session.commit()
+    return redirect(url_for('main.manage_packages'))
 
 
 @bp.route('/food/<int:food_id>/edit', methods = ['POST'])

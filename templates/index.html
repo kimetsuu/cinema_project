@@ -2,14 +2,23 @@
 
 {% macro render_movie_card(movie, allow_booking=True) %}
     <div class="movie-card">
-        {% if movie.poster_data %}
-            <img class="movie-poster" src="{{ url_for('main.movie_poster', movie_id=movie.id) }}" alt="{{ movie.title }} poster">
-        {% else %}
-            <img class="movie-poster" src="{{ url_for('static', filename='posters/default.jpg') }}" alt="Default poster">
-        {% endif %}
-        <h2>{{ movie.title }}</h2>
+        <a href="{{ url_for('main.movie_detail', movie_id=movie.id) }}">
+            {% if movie.poster_data %}
+                <img class="movie-poster" src="{{ url_for('main.movie_poster', movie_id=movie.id) }}" alt="{{ movie.title }} poster">
+            {% else %}
+                <div class="movie-poster poster-placeholder">No poster</div>
+            {% endif %}
+        </a>
+        <h2><a href="{{ url_for('main.movie_detail', movie_id=movie.id) }}">{{ movie.title }}</a></h2>
         <p><strong>Duration:</strong> {{ movie.duration }} min</p>
         <p><strong>Rating:</strong> {{ movie.age_rating }}</p>
+        {% if movie.genre %}<p><strong>Genre:</strong> {{ movie.genre }}</p>{% endif %}
+
+        {% if movie.synopsis %}
+            <p>{{ movie.synopsis|truncate(100) }}</p>
+        {% endif %}
+
+        <a class="btn" style="margin-right: 0.5rem;" href="{{ url_for('main.movie_detail', movie_id=movie.id) }}">Details</a>
 
         {% if allow_booking %}
             {% if not (current_user.is_authenticated and current_user.is_manager) %}

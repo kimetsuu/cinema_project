@@ -16,7 +16,15 @@
                         </small>
                     </span>
                     <span>Seats: <strong>{{ b.seats }}</strong> ({{ b.number_of_seats }})</span>
-                    <span><strong>€{{ "%.2f"|format(b.total_price) }}</strong></span>
+                    <span>
+                        <strong>€{{ "%.2f"|format(b.grand_total) }}</strong>
+                        {% if b.food_total > 0 %}
+                            <small>({{ 'Package' if b.package else 'Tickets' }} €{{ "%.2f"|format(b.total_price) }} + Food €{{ "%.2f"|format(b.food_total) }})</small>
+                        {% endif %}
+                    </span>                    {% if b.package %}
+                    <span>Package: <strong>{{ b.package.name }}
+                    </strong></span>
+                    {% endif %}
                                     {% if b.food_orders %}
                     <span>
                         Food:
