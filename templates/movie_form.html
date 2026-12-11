@@ -37,6 +37,13 @@
             Synopsis (optional{% if movie %}; clear it to remove the current one{% endif %})
             <textarea name = 'synopsis' rows = '6' maxlength = '2000'>{{ movie.synopsis if movie and movie.synopsis else '' }}</textarea>
         </label>
+<<<<<<< HEAD
+=======
+        <label>
+            Synopsis (optional{% if movie %}; clear it to remove the current one{% endif %})
+            <textarea name = 'synopsis' rows = '6' maxlength = '2000'>{{ movie.synopsis if movie and movie.synopsis else '' }}</textarea>
+        </label>
+>>>>>>> 7f2c9d9023edee9595ad6dbbb76293ee1ac0e0c4
         <label>
             Status
             <select name = 'status'>
